@@ -283,9 +283,9 @@ Resultado final visible para el usuario en el chat de Cursor
 | Lint + format | `biome` | ^2 | Una sola dep, 10x más rápido que ESLint+Prettier |
 | Tests | `vitest` | ^2 | TS sin transpiler aparte, watch rápido |
 | Validación | `zod` | ^3 | Schemas + inferencia de tipos TS |
-| Result types | `neverthrow` | ^8 | `Result<T,E>` ergonómico |
 | MCP SDK | `@modelcontextprotocol/sdk` | latest | SDK oficial de Anthropic |
 | Logging | `pino` | ^9 | Estructurado, rápido, sale a archivo (CRÍTICO en MCP stdio) |
+| Prompts CLI | `@inquirer/prompts` | ^7 | Prompts interactivos del instalador de `@chamba/claude-extras` |
 | Workspace | `pnpm` | ^9 | Workspaces nativos eficientes |
 | Versionado | `changesets` | ^2 | Estándar para monorepos publicables en npm |
 
