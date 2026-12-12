@@ -145,8 +145,8 @@ el directorio de logs y los worktrees.
 | `chamba_create_worktrees` | `{ ticket, repos?, workItem? }` | Worktrees multi-repo para un ticket (por config); conserva ramas |
 | `chamba_cleanup_worktrees` | `{ ticket, repos? }` | Borra los worktrees del ticket, **conserva todas las ramas** |
 | `chamba_classify_task` | `{ task, repos?, planText?, acceptanceCriteria?, knownRepos? }` | Clasifica una tarea en una de 4 rutas (trivial, small, substantial, risky) con heurísticas deterministas — sin LLM. Señales: términos de riesgo (auth, DB, pagos, crypto, PII, prod, secrets), completitud del ticket, repos involucrados, trivialidad. Devuelve `{ route, reasons (≤5, en español), signals, confidence, overridable }`. Potencia `/ticket` y `/orq` |
-| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Registra métricas de progreso de tareas sin guardar texto del ticket ni secretos. `start` inicia el tracking (abre la fase `context`); `event` registra un hito (`planReview`, `verify`, `escalation`, `override`) o un límite de fase/pausa (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end` — CHAMBA-024); `end` cierra y agrega una línea a `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Lock in-process; chamba nunca ve tokens |
-| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Mantiene un documento de tarea vivo en el vault (CHAMBA-022) y bloquea `close` sin evidencia real. `open` lo crea (idempotente, se omite en ruta `trivial`); `update` edita progreso/checklist/estado de AC (nunca el texto del AC); `scope_change` es la única vía para agregar/reabrir/descartar un criterio; `evidence` copia salida de QA dentro de un presupuesto; `verify` corre los comandos configurados del repo vía `ProcessPort.run` (nunca un string de shell) y registra exit codes + salida redactada; `close` rechaza cerrar sin evidencia real (o un `partial` explícito, aprobado por el usuario); `get` devuelve el documento + siguiente paso + estado de la compuerta para `/ticket resume` |
+| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Registra métricas de progreso de tareas sin guardar texto del ticket ni secretos. `start` inicia el tracking (abre la fase `context`); `event` registra un hito (`planReview`, `verify`, `escalation`, `override`) un límite de fase/pausa (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`) o el lanzamiento de un subagente (`delegation`, con `agent` y `reason` de enums cerrados); `end` cierra y agrega una línea a `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Cada respuesta exitosa incluye `elapsed` (tiempo desde `start`). Lock in-process; chamba nunca ve tokens |
+| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Mantiene un documento de tarea vivo en el vault (CHAMBA-022) y bloquea `close` sin evidencia real. `open` lo crea (idempotente, se omite en ruta `trivial`); `update` edita progreso/checklist/estado de AC (nunca el texto del AC); `scope_change` es la única vía para agregar/reabrir/descartar un criterio; `evidence` copia salida de QA dentro de un presupuesto; `verify` corre los comandos configurados del repo vía `ProcessPort.run` (nunca un string de shell) y registra exit codes + salida redactada; `close` rechaza cerrar sin evidencia real (o un `partial` explícito, aprobado por el usuario); `get` devuelve el documento + siguiente paso + estado de la compuerta para `/ticket resume`. Cada respuesta exitosa incluye `elapsed` cuando el ticket tiene métricas en vuelo |
 | `chamba_create_worktree` / `chamba_create_worktrees` | `{ …, workItem? }` | `workItem` opcional (CHAMBA-024): atribuye el tiempo de git del propio tool a `phases.setup.toolMs` de esa tarea en `chamba_task_metrics`. Best-effort — nunca cambia el resultado del tool ni lo hace fallar. |
 
 ## Cómo funciona
@@ -175,12 +175,18 @@ Resultado en el chat de tu editor. Las ramas quedan abiertas para que las revise
 `/ticket` y `/orq` eligen el flujo adecuado de forma heurística — sin LLM — mediante
 `chamba_classify_task`. La ruta se anuncia en una línea y se puede cambiar con `--route`.
 
+Todo el trabajo se hace en línea, con el mismo modelo que maneja el editor — no hay un
+traspaso aparte entre planner/implementer/reviewer por defecto, ni una fase `plan_review`;
+un subagente recibe una porción del trabajo solo con una razón nombrada (p. ej. la
+exploración necesaria es grande, o hay dos unidades grandes e independientes que pueden
+correr en paralelo).
+
 | Ruta | Plan | Revisión del plan | Verificación | Cuándo |
 |---|---|---|---|---|
 | **trivial** | 3 líneas inline | no | lint + tests existentes | typo, copy, color, bump patch, renombre |
-| **small** | plan breve por implementer (≤ 10 líneas) | no | tests + 1 pasada de reviewer | cambio acotado, 1 repo, sin señales de riesgo |
-| **substantial** | planner | máx. 2 rondas | re-verificación máx. 2 rondas | multi-repo, alcance difuso, palabras de alcance (refactor, migrar, rediseño, reescribir, nuevo módulo), un bump major de dependencia o un upgrade no-patch de framework/runtime (react, nestjs, expo, typescript, node…), o cualquier señal de riesgo débil (admin, acceso, rol, índice…) |
-| **risky** | planner + `needs-approval` | máx. 2 rondas | reviewer enfocado en riesgo + guardia DB (CHAMBA-013) | riesgo fuerte (migración DB, duración de token/sesión, pagos: checkout, precio, descuento, reembolso, factura…, crypto, prod, secretos) o ≥ 2 términos de auth/pagos |
+| **small** | plan breve, en línea (≤ 10 líneas) | no | tests + revisión de tu propio diff | cambio acotado, 1 repo, sin señales de riesgo |
+| **substantial** | plan en línea, guardado | `chamba_review_plan`, máx. 2 rondas | re-verificación + revisión de tu propio diff, máx. 2 rondas | multi-repo, alcance difuso, palabras de alcance (refactor, migrar, rediseño, reescribir, nuevo módulo), un bump major de dependencia o un upgrade no-patch de framework/runtime (react, nestjs, expo, typescript, node…), o cualquier señal de riesgo débil (admin, acceso, rol, índice…) |
+| **risky** | plan en línea + `needs-approval`, guardado | `chamba_review_plan`, máx. 2 rondas | el mismo ciclo, más `independent_verifier`: un reviewer con contexto limpio audita el diff final, y la guardia de chamba contra comandos destructivos de DB (`migrate reset`, `--force-reset`, `--accept-data-loss`, `DROP`, `TRUNCATE`, `dropdb`) | riesgo fuerte (migración DB, duración de token/sesión, pagos: checkout, precio, descuento, reembolso, factura…, crypto, prod, secretos) o ≥ 2 términos de auth/pagos |
 
 **Ejemplos del clasificador (tomados de los tests):**
 
@@ -220,14 +226,21 @@ línea, ambos ausentes en líneas escritas antes de 1.16.0 (el CLI las reporta c
   muestras solo vienen de pausas no inferidas, y `final_review` siempre se cierra
   `inferred` justo antes de `end`), `other`.
 - **Alcance de la fase `test`:** en `substantial`/`risky`, la fase `test` de `/ticket`
-  suma la corrida del tester (paso 6) **y** la corrida completa de la suite (paso 7)
+  suma los tests corridos en el loop durante la implementación **y** la suite completa de verificación
   — comparten la misma fase, sumada por ronda. En `trivial`/`small`, solo cuenta la
   corrida de la suite (no hay paso de tester separado).
+- `delegations: { count, byReason, byAgent }` — se escribe en cada línea desde 1.18.0,
+  incluido `count: 0`, para distinguir «sin subagentes» de una línea vieja sin el campo.
+  `/ticket` y `/orq` trabajan en línea por defecto y lanzan un subagente solo con una
+  razón con nombre: `exploration`, `parallel_writers`, `context_backstop`,
+  `independent_verifier` (solo en risky) o `cheaper_model`. `agent` es uno de `planner`,
+  `implementer`, `tester`, `reviewer`, `qa`, `diagnostician`. Los prompts ya no emiten
+  `plan_review` como fase; sigue en el enum para que las líneas viejas se lean bien.
 
 ```bash
 npx @chamba/mcp metrics                         # tabla por ruta, separada por source (ticket / orq) + total
 npx @chamba/mcp metrics --since 30d             # filtra los últimos 30 días (también: 24h, 2w)
-npx @chamba/mcp metrics --phases --route small --since 30d  # medianas/p90/% por fase + pausas al humano
+npx @chamba/mcp metrics --phases --route small --since 30d  # medianas/p90/% por fase + pausas al humano y delegaciones
 ```
 
 `--phases` calcula el `%` de cada fase **sobre el reloj de pared** del ticket

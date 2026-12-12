@@ -398,6 +398,62 @@ describe('summarizePhases — N5: registro malformado nunca produce NaN en las c
   });
 });
 
+describe('summarizePhases — CHAMBA-026 (ronda de arreglos, c/d): delegations con registro, sin registro y malformado', () => {
+  function withDelegations(
+    workItem: string,
+    // biome-ignore lint/suspicious/noExplicitAny: fixture de jsonl editado a mano para el caso malformado
+    delegations?: TaskMetric['delegations'] | any,
+  ): TaskMetric {
+    return metric({
+      workItem,
+      routeFinal: 'small',
+      startedAt: '2026-11-01T08:00:00Z',
+      endedAt: '2026-11-01T08:10:00Z',
+      phases: { plan: { ms: 60_000, count: 1 } },
+      ...(delegations !== undefined ? { delegations } : {}),
+    });
+  }
+
+  it('con registro válido: cuenta en ticketsWithRecord y perTicket trae el count real', () => {
+    const metrics = [
+      withDelegations('WITH', { count: 2, byReason: { exploration: 2 }, byAgent: { tester: 2 } }),
+    ];
+    const report = summarizePhases(metrics, { route: 'small' });
+    expect(report.byRoute[0]?.delegations.ticketsWithRecord).toBe(1);
+    expect(report.byRoute[0]?.delegations.malformed).toBe(0);
+    expect(report.perTicket[0]?.delegations).toBe(2);
+    expect(report.malformed).toBe(0);
+    expect(report.delegationsMalformed).toBe(0);
+  });
+
+  it('sin registro (línea anterior a 1.18.0): no cuenta como malformado, perTicket da null (n/d)', () => {
+    const metrics = [withDelegations('WITHOUT')];
+    const report = summarizePhases(metrics, { route: 'small' });
+    expect(report.byRoute[0]?.delegations.ticketsWithRecord).toBe(0);
+    expect(report.byRoute[0]?.delegations.malformed).toBe(0);
+    expect(report.perTicket[0]?.delegations).toBeNull();
+    expect(report.malformed).toBe(0);
+    expect(report.delegationsMalformed).toBe(0);
+    expect(report.withoutDelegations).toBe(1);
+  });
+
+  it('malformado (jsonl editado a mano): cuenta en malformed Y en delegationsMalformed, nunca en ticketsWithRecord, perTicket da null (no 0)', () => {
+    const metrics = [withDelegations('BAD', { count: 'x', byReason: {}, byAgent: {} })];
+    const report = summarizePhases(metrics, { route: 'small' });
+    expect(report.byRoute[0]?.delegations.ticketsWithRecord).toBe(0);
+    // Visible por ruta (antes desaparecía sin dejar rastro):
+    expect(report.byRoute[0]?.delegations.malformed).toBe(1);
+    expect(report.perTicket[0]?.delegations).toBeNull();
+    expect(report.malformed).toBe(1);
+    expect(report.delegationsMalformed).toBe(1);
+    // No es "sin registro" — el campo SÍ estaba presente, solo inválido.
+    expect(report.withoutDelegations).toBe(0);
+
+    const rendered = renderPhasesTable(report);
+    expect(rendered).toContain('con registro de delegaciones malformado');
+  });
+});
+
 describe('renderPhasesTable — M2 (no-regresión acotada a líneas concretas)', () => {
   it('imprime las dos filas con sus etiquetas exactas', () => {
     const metrics: TaskMetric[] = [

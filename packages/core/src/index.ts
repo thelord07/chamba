@@ -73,8 +73,23 @@ export { renderDoctorReport, runDoctor } from './doctor/doctor.js';
 export { FilesystemMemoryStore, MEMORY_DIR } from './memory/filesystem-store.js';
 // Memory
 export type { Memory, MemoryStore, RememberInput } from './memory/store.js';
+// Metrics — delegaciones (CHAMBA-026)
+export type {
+  DelegationAgent,
+  DelegationReason,
+  DelegationsRecord,
+} from './metrics/delegations.js';
+export {
+  applyDelegation,
+  DELEGATION_AGENTS,
+  DELEGATION_REASONS,
+  emptyDelegations,
+} from './metrics/delegations.js';
+// Metrics — elapsed (CHAMBA-026, G3)
+export { formatElapsed } from './metrics/elapsed.js';
 // Metrics — phases + human waits (CHAMBA-024)
 export type {
+  DelegationsStat,
   HumanWaitStat,
   PhaseStat,
   PhasesReport,

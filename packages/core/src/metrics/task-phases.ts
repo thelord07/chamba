@@ -13,6 +13,14 @@ export const PHASES = [
   'context', // load_context, load_skills, load_design, triage, classify, vault nav
   'setup', // worktree(s) + instalación de dependencias
   'plan',
+  // CHAMBA-026 (alcance A4, riesgo #7 del plan): `plan_review` como fase del
+  // subagente reviewer sale de los prompts (/ticket, /orq), pero se CONSERVA
+  // aquí por retrocompatibilidad histórica — `tasks.jsonl` ya tiene líneas
+  // reales con datos de esta fase (CHAMBA-022, DOMI-001) y `validateTicket`
+  // (phase-summary.ts) marca `malformed` toda clave ausente de este enum.
+  // Quitarla corrompería retroactivamente ese histórico. `chamba_review_plan`
+  // (el reviewer heurístico, sin LLM) sigue corriendo dentro de la fase
+  // `plan` y emite `kind='planReview'` — eso no cambia.
   'plan_review',
   'implement',
   'test', // lint / typecheck / build / tests

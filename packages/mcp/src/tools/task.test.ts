@@ -1153,6 +1153,228 @@ describe('stdout hygiene', () => {
   });
 });
 
+// ─── CHAMBA-026 (G3/T-M2): elapsed en las respuestas de chamba_task ────────
+
+describe('elapsed (CHAMBA-026 G3/T-M2)', () => {
+  it('open devuelve elapsed cuando hay un inflight activo, y crece con el reloj', async () => {
+    const inflight = {
+      workItem: 'CHAMBA-920',
+      startedAt: '2026-11-13T09:58:00Z', // 2 min antes del clock fijo de makeServices
+      routeSuggested: 'small',
+      escalations: 0,
+      planReviewRounds: 0,
+      verifyRounds: 0,
+      sessionId: 's1',
+      navReadBodyBaseline: 0,
+      source: 'ticket',
+    };
+    const services = makeServices({
+      files: {
+        '/ws/.chamba/metrics/inflight/CHAMBA-920.json': JSON.stringify(inflight),
+      },
+    });
+    const { client } = await connect(services);
+
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', workItem: 'CHAMBA-920', route: 'small', criteria: ['x'] },
+    });
+
+    expect(res.isError).toBeFalsy();
+    const elapsed = (res.structuredContent as { elapsed?: { ms: number; human: string } })?.elapsed;
+    expect(elapsed?.ms).toBe(2 * 60 * 1000);
+    expect(elapsed?.human).toBe('2m 00s');
+    expect(text(res)).toContain('⏱ transcurrido');
+  });
+
+  it('get omite elapsed (no 0, no null) cuando no hay inflight', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'get', workItem: 'CHAMBA-921' },
+    });
+    expect(res.isError).toBeFalsy();
+    const structured = res.structuredContent as { elapsed?: unknown } | undefined;
+    expect(structured?.elapsed).toBeUndefined();
+    expect(text(res)).not.toContain('⏱');
+  });
+
+  it('nunca hace fallar chamba_task cuando el directorio de inflight no existe', async () => {
+    const services = makeServicesNoVault();
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'get', workItem: 'CHAMBA-922' },
+    });
+    expect(res.isError).toBeFalsy();
+  });
+
+  it('nunca hace fallar chamba_task cuando resolveWsRoot explota (no solo readElapsed)', async () => {
+    // `services.workspaceRoot` sin configurar fuerza a `resolveWsRoot` a llamar
+    // `findWorkspaceRoot`, que anda el árbol con `fs.exists` — si ESE throw no
+    // se traga (regresión: antes solo `readElapsed` tenía try/catch), la
+    // respuesta entera de chamba_task fallaría solo por el cálculo best-effort
+    // de `elapsed`.
+    const base = makeServices();
+    const brokenFs = Object.create(base.fs) as typeof base.fs;
+    brokenFs.exists = async (path: string) => {
+      // Only break the one lookup `findWorkspaceRoot` does
+      // (`<dir>/.chamba/workspace.md`) — everything else behaves normally,
+      // so this isolates the failure to `resolveWsRoot` itself.
+      if (path.endsWith('/.chamba/workspace.md')) throw new Error('fs explotó');
+      return base.fs.exists(path);
+    };
+    const services: Services = { ...base, workspaceRoot: undefined, fs: brokenFs };
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'get', workItem: 'CHAMBA-923' },
+    });
+    expect(res.isError).toBeFalsy();
+    const structured = res.structuredContent as { elapsed?: unknown } | undefined;
+    expect(structured?.elapsed).toBeUndefined();
+  });
+});
+
+// ─── CHAMBA-026 (H/T-P12): español neutro en los mensajes de chamba_task ───
+
+describe('español neutro (CHAMBA-026 H)', () => {
+  /**
+   * CHAMBA-026 (ronda de arreglos): ya no es una lista negra de palabras puntuales
+   * (se queda corta ante cualquier imperativo voseante nuevo, p. ej. "revertí", que
+   * no estaba en la lista anterior). Es un patrón general — palabra terminada en
+   * á/é/í acentuada, la terminación del imperativo voseante rioplatense — con una
+   * lista blanca explícita de palabras españolas legítimas que terminan así sin ser
+   * voseo.
+   */
+  const VOSEO_WHITELIST = new Set([
+    'está',
+    'también',
+    'aquí',
+    'así',
+    'más',
+    'qué',
+    'allí',
+    'ahí',
+    'café',
+  ]);
+  function hasVoseoImperative(input: string): boolean {
+    const words = input.toLowerCase().match(/[a-záéíóúñ]+/gu) ?? [];
+    return words.some((w) => /[áéí]$/.test(w) && !VOSEO_WHITELIST.has(w));
+  }
+
+  it('hasVoseoImperative discriminates: catches "revertí", not whitelisted words', () => {
+    expect(hasVoseoImperative('o revierte la edición manual')).toBe(false);
+    expect(hasVoseoImperative('o revertí la edición manual')).toBe(true);
+    expect(hasVoseoImperative('esto ya está bien, aquí también así, qué más')).toBe(false);
+  });
+
+  it('update sobre un workItem nunca abierto dice "llama a \'open\' primero"', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'update', workItem: 'CHAMBA-900', progress: 'x' },
+    });
+    expect(res.isError).toBeTruthy();
+    const out = text(res);
+    expect(out).toContain("llama a 'open' primero");
+    expect(hasVoseoImperative(out)).toBe(false);
+  });
+
+  it('evidence sobre un workItem nunca abierto no usa voseo', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'evidence',
+        workItem: 'CHAMBA-901',
+        kind: 'manual',
+        sourcePath: '/tmp/x.md',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    expect(hasVoseoImperative(text(res))).toBe(false);
+  });
+
+  it('open en ruta trivial (respuesta exitosa) no usa voseo', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', workItem: 'CHAMBA-902', route: 'trivial' },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(text(res)).toMatch(/Ruta trivial/);
+    expect(hasVoseoImperative(text(res))).toBe(false);
+  });
+
+  it('close bloqueado por un AC pendiente dice "resuelve lo que falta o pide cierre parcial"', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'open',
+        workItem: 'CHAMBA-902',
+        route: 'small',
+        criteria: ['AC uno'],
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'close', workItem: 'CHAMBA-902' },
+    });
+    expect(res.isError).toBeTruthy();
+    const out = text(res);
+    expect(out).toContain('resuelve lo que falta o pide cierre parcial');
+    expect(hasVoseoImperative(out)).toBe(false);
+  });
+
+  it('N1 integrity message ("editado a mano…") does not use voseo', async () => {
+    const services = makeServices();
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'open',
+        workItem: 'CHAMBA-903',
+        route: 'small',
+        criteria: ['AC uno', 'AC dos'],
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'scope_change',
+        workItem: 'CHAMBA-903',
+        change: 'discard',
+        acId: 'AC-1',
+        reason: 'no aplica',
+        requestedByUser: true,
+      },
+    });
+    const path = '/vault/tareas/chamba-903.md';
+    const raw = await services.fs.readFile(path);
+    const corrupted = raw.replace(
+      /<!-- chamba:task:scope_changes:start -->[\s\S]*?<!-- chamba:task:scope_changes:end -->/,
+      '<!-- chamba:task:scope_changes:start -->\n<!-- chamba:task:scope_changes:end -->',
+    );
+    await services.fs.writeBytes(path, new TextEncoder().encode(corrupted));
+
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'close', workItem: 'CHAMBA-903', partial: true, approvedByUser: true },
+    });
+    expect(res.isError).toBeTruthy();
+    const out = text(res);
+    expect(out).toMatch(/editado a mano/);
+    expect(hasVoseoImperative(out)).toBe(false);
+  });
+});
+
 function vi_spyOnStdout(): { calls: unknown[]; restore: () => void } {
   const calls: unknown[] = [];
   const original = process.stdout.write.bind(process.stdout);

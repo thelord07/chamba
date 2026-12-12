@@ -31,6 +31,7 @@ const ALLOWED = new Set([
   'reload',
   'list',
   'preview',
+  'env',
   'cleanup',
   'sync',
   'join',

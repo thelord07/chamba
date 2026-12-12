@@ -1,6 +1,6 @@
 ---
 description: List chamba git worktrees, or clean one up (keeping its branch)
-argument-hint: list | status | preview | cleanup <branch>
+argument-hint: list | status | preview | env | cleanup <branch>
 ---
 
 Manage chamba git worktrees for: **$ARGUMENTS**

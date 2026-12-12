@@ -332,3 +332,84 @@ describe('evaluateCloseGate — partial semantics (O3)', () => {
     expect(result.pending).toHaveLength(2);
   });
 });
+
+// CHAMBA-026 (H/T-P12): español neutro en los mensajes exportados. Grep
+// sobre los mensajes DEVUELTOS por `evaluateCloseGate` para cada rama que
+// antes usaba voseo — no sobre el archivo fuente crudo (los comentarios en
+// español no deben dar falsos positivos).
+describe('evaluateCloseGate — español neutro (CHAMBA-026 H)', () => {
+  /**
+   * CHAMBA-026 (ronda de arreglos): ya no es una lista negra de palabras puntuales
+   * (se queda corta ante cualquier imperativo voseante nuevo, p. ej. "revertí", que
+   * no estaba en la lista anterior). Es un patrón general — palabra terminada en
+   * á/é/í acentuada, la terminación del imperativo voseante rioplatense — con una
+   * lista blanca explícita de palabras españolas legítimas que terminan así sin ser
+   * voseo.
+   */
+  const VOSEO_WHITELIST = new Set([
+    'está',
+    'también',
+    'aquí',
+    'así',
+    'más',
+    'qué',
+    'allí',
+    'ahí',
+    'café',
+  ]);
+  function hasVoseoImperative(text: string): boolean {
+    const words = text.toLowerCase().match(/[a-záéíóúñ]+/gu) ?? [];
+    return words.some((w) => /[áéí]$/.test(w) && !VOSEO_WHITELIST.has(w));
+  }
+
+  function collectMissing(result: ReturnType<typeof evaluateCloseGate>): string[] {
+    if (result.ok) return [];
+    return result.missing;
+  }
+
+  it('hasVoseoImperative discriminates: catches "revertí", not whitelisted words', () => {
+    expect(hasVoseoImperative('o revierte la edición manual')).toBe(false);
+    expect(hasVoseoImperative('o revertí la edición manual')).toBe(true);
+    expect(hasVoseoImperative('esto ya está bien, aquí también así, qué más')).toBe(false);
+  });
+
+  it('rule: verify worktree mismatch', () => {
+    const result = evaluateCloseGate(
+      baseInput({
+        lastVerifyRun: {
+          runId: 'run-1',
+          date: '2026-12-11',
+          head: 'abc',
+          dirty: false,
+          level: 'executed',
+          worktreePath: '/wt/other',
+          commands: [],
+        },
+        documentWorktreePath: '/wt/mine',
+      }),
+    );
+    const missing = collectMissing(result);
+    expect(missing.some((m) => m.includes('vuelve a correr verify'))).toBe(true);
+    for (const m of missing) expect(hasVoseoImperative(m)).toBe(false);
+  });
+
+  it('rule 4a: risky with no determinable repos touched', () => {
+    const result = evaluateCloseGate(baseInput({ route: 'risky', reposTouched: [] }));
+    const missing = collectMissing(result);
+    expect(missing.some((m) => m.includes('pasa `repos`') && m.includes('pide un cierre'))).toBe(
+      true,
+    );
+    for (const m of missing) expect(hasVoseoImperative(m)).toBe(false);
+  });
+
+  it('rule 4b: risky repo without repos.<name>.verify configured', () => {
+    const result = evaluateCloseGate(
+      baseInput({ route: 'risky', reposTouched: ['chamba'], reposWithVerifyConfigured: [] }),
+    );
+    const missing = collectMissing(result);
+    expect(
+      missing.some((m) => m.includes('configúralo') && m.includes('pide cierre parcial')),
+    ).toBe(true);
+    for (const m of missing) expect(hasVoseoImperative(m)).toBe(false);
+  });
+});

@@ -6,6 +6,7 @@
  * §3.3 campos de TaskMetric. Nunca contiene texto libre del ticket ni secretos.
  */
 
+import type { DelegationsRecord } from './delegations.js';
 import type { HumanWaitReason, HumanWaitsRecord, Phase, PhasesMap } from './task-phases.js';
 
 export type QaResult = 'pass' | 'fail' | 'skipped';
@@ -50,6 +51,14 @@ export interface TaskMetric {
   /** CHAMBA-024 — opcional: pausas al humano agregadas. Ausente en líneas < 1.16.0. */
   humanWaits?: HumanWaitsRecord;
   /**
+   * CHAMBA-026 (G1b) — delegaciones agregadas. Ausente en líneas < 1.18.0.
+   * A diferencia de `phases`/`humanWaits`, `handleEnd` lo escribe SIEMPRE
+   * desde 1.18.0 (incluido `{count: 0, byReason: {}, byAgent: {}}`) — "cero
+   * delegaciones medidas" tiene que distinguirse de "línea vieja sin el
+   * campo" (decisión de diseño explícita, ver plan de CHAMBA-026 §G1b).
+   */
+  delegations?: DelegationsRecord;
+  /**
    * CHAMBA-022 (O5 — owner decision): `'measured'` cuando `testsPassed`/
    * `delivered` vienen de `chamba_task close` (dato real); `'agent-reported'`
    * cuando no hubo `close` previo y se aceptan los booleanos que declaró el
@@ -79,6 +88,8 @@ export interface InflightMetric {
   /** CHAMBA-024 — opcional, por retrocompatibilidad con inflights de 1.15.x. */
   phases?: PhasesMap;
   humanWaits?: HumanWaitsRecord;
+  /** CHAMBA-026 — opcional, por retrocompatibilidad con inflights de 1.17.x. */
+  delegations?: DelegationsRecord;
   activePhase?: { phase: Phase; startedAt: string };
   activeHumanWait?: { reason: HumanWaitReason; startedAt: string };
   /**
@@ -154,14 +165,18 @@ function isTaskMetric(obj: Record<string, unknown>): boolean {
 /**
  * Parsea un string de --since: "Nd", "Nh", "Nw" → milisegundos.
  * Retorna null si no se puede parsear.
+ *
+ * `now` es inyectable (CHAMBA-026, T-F0): sin reloj propio por defecto cae a
+ * `new Date()` (comportamiento de siempre), pero el CLI le pasa
+ * `services.clock.now()` para que `--since` sea determinista bajo test.
  */
-export function parseSinceArg(since: string): Date | null {
+export function parseSinceArg(since: string, now: Date = new Date()): Date | null {
   const match = since.match(/^(\d+)([dhw])$/i);
   if (!match) return null;
   const n = Number(match[1] ?? '0');
   const unit = (match[2] ?? 'd').toLowerCase();
   const ms = unit === 'd' ? n * 86_400_000 : unit === 'h' ? n * 3_600_000 : n * 7 * 86_400_000;
-  return new Date(Date.now() - ms);
+  return new Date(now.getTime() - ms);
 }
 
 /** Filtra métricas por startedAt >= since (en UTC). */
