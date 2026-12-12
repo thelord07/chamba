@@ -8,6 +8,8 @@ Monorepo pnpm con:
 - `@chamba/adapters` — implementaciones Node de los ports.
 - `@chamba/mcp` — **el producto principal**: MCP server stdio que expone las tools.
 - `@chamba/claude-extras` — opcional: slash commands, subagents, hooks para Claude Code específicamente.
+- `@chamba/cursor-extras` — opcional: instalador para Cursor (`bin/chamba-cursor`).
+- `@chamba/opencode-extras` — opcional: instalador para OpenCode (`bin/chamba-opencode`).
 
 Side project público, MIT, busca tracción en GitHub y npm.
 
@@ -25,29 +27,22 @@ Lee PLAN.md sección 2. Los 10 principios son ley. El más importante:
 **chamba NO importa SDKs de LLM.** Cero `@anthropic-ai/sdk`, cero `openai`, cero equivalente. Si te encuentras escribiendo una llamada a un modelo dentro del repo, estás violando el principio fundamental. El modelo del cliente hace ese trabajo.
 
 ## Cómo trabajamos
-- Una fase del PLAN a la vez. No saltarse fases.
+- No mezclar dos tickets en un PR sin aprobación.
 - Tests verdes antes de cualquier commit.
 - Commits con conventional commits format.
 - Si tienes que romper un principio, primero pregunta.
 - Si una decisión de diseño no está en PLAN.md ni acá, pregunta antes de improvisar.
 
-## Tracking de progreso (importante)
-Cuando termines una fase debes:
-1. Actualizar el campo `**Estado:**` de esa fase en PLAN.md de `⏳ Pendiente` a `✅ Completada — YYYY-MM-DD — {sha-corto}`.
-2. Actualizar la fila correspondiente en la tabla "Estado de las fases" del inicio del documento.
-3. Al iniciar una fase, marcar ambos lugares como `🚧 En progreso`.
-4. Si te quedas bloqueado, marcar `❌ Bloqueada` y poner razón breve en la celda de fecha.
-5. Ambas ubicaciones deben estar siempre sincronizadas.
-6. El commit que cierra una fase debe incluir el update a PLAN.md como parte del mismo commit.
-
-## Actualizaciones incrementales al README
-El README crece fase por fase. Cada fase que añade tools al MCP server debe actualizar el README documentando las tools nuevas. La Fase 8 es el polish final, no la escritura desde cero.
+## Tracking de trabajo
+- Las 12 fases de PLAN.md están completas; PLAN.md es registro de arquitectura, no tablero de progreso.
+- El trabajo entra como ticket `CHAMBA-0xx`: rama, PR con changeset y release según RELEASING.md.
+- Un PR que añade o cambia tools actualiza README.md y README.es.md.
 
 ## Stack confirmado
 - Node 22 LTS, TypeScript 5.6+
 - pnpm workspaces
 - vitest, biome, tsup
-- zod, neverthrow, pino
+- zod, pino
 - @modelcontextprotocol/sdk (ÚNICO SDK externo permitido)
 - **NO uses:** @anthropic-ai/sdk, openai, NestJS, LangChain, Mastra, Vercel AI SDK, Hono, Express, ESLint+Prettier
 
@@ -63,7 +58,7 @@ El README crece fase por fase. Cada fase que añade tools al MCP server debe act
 - `pnpm changeset publish` — release a npm
 
 ## Convenciones de código
-- Exports nombrados, no default (excepto `bin/chamba-mcp` y `bin/chamba-install`).
+- Exports nombrados, no default.
 - Archivos kebab-case: `workspace-init.ts`.
 - Tipos e interfaces PascalCase.
 - Funciones y variables camelCase.
@@ -77,7 +72,7 @@ El README crece fase por fase. Cada fase que añade tools al MCP server debe act
 - Usar `FilesystemPort` en memoria para tests de IO.
 
 ## Cuándo preguntar al humano
-- Antes de saltarse fases del plan.
+- Antes de mezclar dos tickets en un PR.
 - Antes de añadir dependencias no listadas en PLAN.md sección 4.
 - Antes de violar uno de los principios de PLAN.md sección 2 (especialmente el #1).
 - Antes de modificar este CLAUDE.md o PLAN.md.
