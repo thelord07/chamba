@@ -1,5 +1,12 @@
 # @chamba/adapters
 
+## 1.18.0
+
+### Patch Changes
+
+- Updated dependencies [c8b3493]
+  - @chamba/core@1.18.0
+
 ## 1.17.0
 
 ### Minor Changes
