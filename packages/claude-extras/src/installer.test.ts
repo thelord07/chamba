@@ -111,11 +111,11 @@ describe('Installer.applyConfig', () => {
     ]);
 
     const impl = await fs.readFile('/home/.claude/agents/implementer.md');
-    expect(impl).toContain('model: claude-sonnet-5');
+    expect(impl).toMatch(/^model: claude-sonnet-5-5$/m);
     expect(impl).toContain('effort: medium');
 
     const planner = await fs.readFile('/home/.claude/agents/planner.md');
-    expect(planner).toContain('model: claude-opus-5');
+    expect(planner).toMatch(/^model: claude-opus-5-5$/m);
     expect(planner).toContain('effort: high');
 
     const second = await installer.applyConfig();

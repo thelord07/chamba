@@ -4,12 +4,13 @@
  * Reads `vault.syncEvidence` from the SAME two config layers
  * `chamba_task verify` reads (B9): `<homedir>/.chamba/config.json` and
  * `<wsRoot>/.chamba/config.json`. Project wins over global; a missing or
- * invalid layer is silently skipped (`parseChambaConfig` never throws).
+ * invalid layer is skipped. CHAMBA-030: a layer is read part by part, so a
+ * typo in a role's model no longer turns `vault.syncEvidence` off.
  * Default (absent in both layers): `false` — evidence images are excluded
  * from sync.
  */
 
-import { joinPath, parseChambaConfig, WORKSPACE_DIR } from '@chamba/core';
+import { joinPath, readConfigLayer, WORKSPACE_DIR } from '@chamba/core';
 import type { Services } from '../services.js';
 import { resolveWsRoot } from './resolve-ws-root.js';
 
@@ -19,15 +20,9 @@ async function readVaultSyncEvidence(
   services: Services,
   path: string,
 ): Promise<boolean | undefined> {
-  try {
-    if (!(await services.fs.exists(path))) return undefined;
-    const text = await services.fs.readFile(path);
-    const parsed = parseChambaConfig(JSON.parse(text));
-    if (!parsed.ok) return undefined;
-    return parsed.value.vault?.syncEvidence;
-  } catch {
-    return undefined;
-  }
+  const layer = await readConfigLayer(services.fs, path);
+  if (layer.status !== 'applied' && layer.status !== 'partial') return undefined;
+  return layer.file.vault?.syncEvidence;
 }
 
 /** Resolve the effective `vault.syncEvidence` flag (project layer wins over global). */

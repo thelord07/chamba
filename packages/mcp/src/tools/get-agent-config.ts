@@ -2,6 +2,7 @@ import {
   AGENT_ROLES,
   type AgentRole,
   buildHint,
+  formatConfigDrops,
   getModel,
   joinPath,
   loadConfig,
@@ -50,10 +51,20 @@ export function registerGetAgentConfig(
       const model = getModel(agent.model);
       const hint = buildHint(role, agent);
       const caveat = model ? modelCaveat(model) : undefined;
-      const invalid = sources.find((s) => s.status === 'invalid');
-      const warning = invalid
-        ? `Ignored invalid config at ${invalid.path}: ${invalid.error}. Using defaults.`
-        : undefined;
+      // CHAMBA-030: `invalid` ignores the whole file; `partial` ignores only
+      // the parts it lists. Name every layer with errors.
+      const warnings = sources.flatMap((s) => {
+        if (s.status === 'invalid') {
+          return [`Ignored invalid config at ${s.path}: ${s.error}.`];
+        }
+        if (s.status === 'partial') {
+          return [
+            `Partial config at ${s.path}: dropped ${formatConfigDrops(s.dropped ?? []).join('; ')}; the rest applies.`,
+          ];
+        }
+        return [];
+      });
+      const warning = warnings.length > 0 ? warnings.join(' ') : undefined;
 
       logger.info(
         { tool: TOOL_NAME, role, model: agent.model, effort: agent.effort },

@@ -7,8 +7,14 @@ export type {
   ConfigSourceKind,
   LoadConfigOptions,
   LoadConfigResult,
+  ReadConfigLayerResult,
 } from './config/loader.js';
-export { ConfigError, loadConfig } from './config/loader.js';
+export {
+  ConfigError,
+  formatConfigDrops,
+  loadConfig,
+  readConfigLayer,
+} from './config/loader.js';
 export type { PresetName } from './config/presets.js';
 export {
   isPresetName,
@@ -25,10 +31,17 @@ export {
   REASONING_PRIORITIES,
   ROLE_DESCRIPTIONS,
 } from './config/roles.js';
-export type { ConfigFile, ParseResult, VerifyCommandConfig } from './config/schema.js';
+export type {
+  ConfigDrop,
+  ConfigFile,
+  ConfigLayerParseResult,
+  ParseResult,
+  VerifyCommandConfig,
+} from './config/schema.js';
 export {
   configFileSchema,
   parseChambaConfig,
+  parseChambaConfigLayer,
   verifyCommandSchema,
   worktreeConfigSchema,
 } from './config/schema.js';

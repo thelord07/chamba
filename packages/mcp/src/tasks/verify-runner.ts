@@ -21,8 +21,6 @@ import {
   isUnderLocal,
   joinPath,
   localDirname,
-  parseChambaConfig,
-  type ReposConfig,
   redactSecretValues,
   renderVerifyEvidence,
   renderVerifySummaryBlock,
@@ -36,6 +34,7 @@ import {
 import { resolveWsRoot } from '../parche/resolve-ws-root.js';
 import type { Services } from '../services.js';
 import { secretWriteGate } from '../write-gate.js';
+import { readReposLayers } from './config-layers.js';
 
 const CONFIG_FILE = `${WORKSPACE_DIR}/config.json`;
 
@@ -83,15 +82,11 @@ function buildCommandEnv(cmd: VerifyCommandConfig): Record<string, string> {
   return { ...base, ...(cmd.env ?? {}) };
 }
 
-async function readReposLayer(services: Services, path: string): Promise<ReposConfig | undefined> {
-  try {
-    if (!(await services.fs.exists(path))) return undefined;
-    const text = await services.fs.readFile(path);
-    const parsed = parseChambaConfig(JSON.parse(text));
-    return parsed.ok ? parsed.value : undefined;
-  } catch {
-    return undefined;
-  }
+/** The summary block plus one line per config layer with errors (CHAMBA-030). */
+function summaryWithProblems(run: VerifyRun, problems: readonly string[]): string {
+  const base = renderVerifySummaryBlock(run);
+  if (problems.length === 0) return base;
+  return [base, ...problems.map((p) => `- ⚠ ${p}`)].join('\n');
 }
 
 export interface VerifyCommandOutcome {
@@ -116,6 +111,8 @@ export type RunVerifyResult =
       run: VerifyRun;
       outcomes: VerifyCommandOutcome[];
       summaryBlock: string;
+      /** CHAMBA-030: one line per config layer that is `partial` or `invalid`. */
+      configProblems: string[];
     }
   | { ok: false; error: string };
 
@@ -210,9 +207,8 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
   }
 
   // B9: ONLY these two layers, NEVER the worktree's own .chamba/config.json.
-  const globalLayer = await readReposLayer(services, joinPath(services.homedir, CONFIG_FILE));
-  const projectLayer = await readReposLayer(services, joinPath(wsRoot, CONFIG_FILE));
-  const layers: Array<ReposConfig | undefined> = [globalLayer, projectLayer];
+  // CHAMBA-030: read part by part; a layer with errors is reported, not hidden.
+  const { layers, problems: configProblems } = await readReposLayers(services, wsRoot);
 
   // N11: repos come from the workspace map; `repos` only FILTERS it.
   const allRepos = await detectGitRepos(services.fs, wsRoot);
@@ -262,7 +258,13 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
       ...(head !== undefined ? { head } : {}),
       ...(dirty !== undefined ? { dirty } : {}),
     };
-    return { ok: true, run, outcomes: [], summaryBlock: renderVerifySummaryBlock(run) };
+    return {
+      ok: true,
+      run,
+      outcomes: [],
+      summaryBlock: summaryWithProblems(run, configProblems),
+      configProblems,
+    };
   }
 
   const outcomes: VerifyCommandOutcome[] = [];
@@ -390,7 +392,13 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
     ...(dirty !== undefined ? { dirty } : {}),
   };
 
-  return { ok: true, run, outcomes, summaryBlock: renderVerifySummaryBlock(run) };
+  return {
+    ok: true,
+    run,
+    outcomes,
+    summaryBlock: summaryWithProblems(run, configProblems),
+    configProblems,
+  };
 }
 
 /** Render the per-command evidence markdown for a single outcome (caller writes it to disk). */

@@ -55,7 +55,7 @@ export function renderCursorCommand(parsed: ParsedAsset): string {
 /**
  * Render a chamba subagent as a Cursor subagent (`~/.cursor/agents/*.md`, Cursor
  * 2.4+): `name`, `description`, and `model`. Cursor accepts a bare Anthropic model
- * id (e.g. `claude-opus-5`), so the configured model from your reparto is passed
+ * id (e.g. `claude-opus-5-5`), so the configured model from your reparto is passed
  * through when it's Anthropic; otherwise `inherit` lets Cursor use the parent
  * agent's model. chamba's `effort` has no stable Cursor equivalent, so it's dropped.
  */

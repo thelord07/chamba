@@ -75,6 +75,9 @@ export const verifyCommandSchema = z
 
 export type VerifyCommandConfig = z.infer<typeof verifyCommandSchema>;
 
+/** One `repos.<repo>` entry: the repo's `verify` commands. */
+const repoEntrySchema = z.object({ verify: z.array(verifyCommandSchema).max(10) }).strict();
+
 /** The `worktrees` block of a config file (all fields optional). */
 export const worktreeConfigSchema = z
   .object({
@@ -114,6 +117,9 @@ export const worktreeConfigSchema = z
   })
   .strict();
 
+/** The `vault` block of a config file. */
+const vaultConfigSchema = z.object({ syncEvidence: z.boolean().default(false) }).strict();
+
 /**
  * What a config file on disk may contain. `defaults`/`overrides` are optional
  * and partial per role; `worktrees` is the optional multi-repo worktree policy.
@@ -126,9 +132,7 @@ export const configFileSchema = z
     overrides: z.record(roleSchema, partialAgentConfigSchema).optional(),
     worktrees: worktreeConfigSchema.optional(),
     /** Per-repo `verify` commands for `chamba_task` (CHAMBA-022). */
-    repos: z
-      .record(repoNameSchema, z.object({ verify: z.array(verifyCommandSchema).max(10) }).strict())
-      .optional(),
+    repos: z.record(repoNameSchema, repoEntrySchema).optional(),
     /**
      * Vault-wide sync policy (CHAMBA-022, O1 — owner decision). Default
      * `syncEvidence: false`: images under a task's evidence subtree
@@ -136,16 +140,128 @@ export const configFileSchema = z
      * `chamba_vault_sync`/autosync; `report.md`/`tests-*.md` always sync.
      * Setting it `true` opts into syncing the images too.
      */
-    vault: z
-      .object({ syncEvidence: z.boolean().default(false) })
-      .strict()
-      .optional(),
+    vault: vaultConfigSchema.optional(),
   })
   .strict();
 
 export type ConfigFile = z.infer<typeof configFileSchema>;
 
 export type ParseResult = { ok: true; value: ConfigFile } | { ok: false; error: string };
+
+/** One part of a config layer that failed validation and was left out. */
+export interface ConfigDrop {
+  /** Where the part lives, e.g. `overrides.implementer` or `repos.domi`. */
+  path: string;
+  /** Why it was left out (zod messages, joined). */
+  message: string;
+}
+
+/**
+ * Result of reading one config layer part by part (CHAMBA-030).
+ * - `applied`: everything validated.
+ * - `partial`: some roles / repos / blocks failed and were dropped (`dropped`);
+ *   the rest of the layer applies.
+ * - `invalid`: nothing trustworthy to read (not an object, bad `version`,
+ *   unknown top-level key, or a section that is not an object).
+ */
+export type ConfigLayerParseResult =
+  | { status: 'applied' | 'partial'; file: ConfigFile; dropped: ConfigDrop[] }
+  | { status: 'invalid'; error: string };
+
+const sectionRecordSchema = z.record(z.string(), z.unknown());
+
+/** Top-level shape only: which keys exist, `version`, and that sections are objects. */
+const configShellSchema = z
+  .object({
+    version: z.literal(1),
+    defaults: sectionRecordSchema.optional(),
+    overrides: sectionRecordSchema.optional(),
+    worktrees: z.unknown().optional(),
+    repos: sectionRecordSchema.optional(),
+    vault: z.unknown().optional(),
+  })
+  .strict();
+
+function formatIssues(issues: z.ZodIssue[]): string {
+  return issues
+    .map((i) => (i.path.length > 0 ? `${i.path.join('.')}: ${i.message}` : i.message))
+    .join('; ');
+}
+
+/**
+ * Validate a config layer part by part (CHAMBA-030). A broken role, repo,
+ * `worktrees` or `vault` block is dropped on its own and reported in
+ * `dropped`; the rest of the file still applies. Never throws.
+ *
+ * Writes keep using the strict `parseChambaConfig`: a file chamba writes must
+ * validate as a whole.
+ */
+export function parseChambaConfigLayer(raw: unknown): ConfigLayerParseResult {
+  const shell = configShellSchema.safeParse(raw);
+  if (!shell.success) {
+    const error = shell.error.issues
+      .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+      .join('; ');
+    return { status: 'invalid', error };
+  }
+  const layer = shell.data;
+  const dropped: ConfigDrop[] = [];
+  const kept: Record<string, unknown> = { version: 1 };
+
+  for (const section of ['defaults', 'overrides'] as const) {
+    const entries = layer[section];
+    if (entries === undefined) continue;
+    const out: Record<string, unknown> = {};
+    for (const [role, patch] of Object.entries(entries)) {
+      const path = `${section}.${role}`;
+      if (!roleSchema.safeParse(role).success) {
+        dropped.push({
+          path,
+          message: `unknown role '${role}'; valid roles: ${AGENT_ROLES.join(', ')}`,
+        });
+        continue;
+      }
+      const parsed = partialAgentConfigSchema.safeParse(patch);
+      if (parsed.success) out[role] = parsed.data;
+      else dropped.push({ path, message: formatIssues(parsed.error.issues) });
+    }
+    kept[section] = out;
+  }
+
+  if (layer.repos !== undefined) {
+    const out: Record<string, unknown> = {};
+    for (const [repo, entry] of Object.entries(layer.repos)) {
+      const path = `repos.${repo}`;
+      const name = repoNameSchema.safeParse(repo);
+      if (!name.success) {
+        dropped.push({ path, message: formatIssues(name.error.issues) });
+        continue;
+      }
+      const parsed = repoEntrySchema.safeParse(entry);
+      if (parsed.success) out[repo] = parsed.data;
+      else dropped.push({ path, message: formatIssues(parsed.error.issues) });
+    }
+    kept.repos = out;
+  }
+
+  for (const [block, schema] of [
+    ['worktrees', worktreeConfigSchema],
+    ['vault', vaultConfigSchema],
+  ] as const) {
+    const value = layer[block];
+    if (value === undefined) continue;
+    const parsed = schema.safeParse(value);
+    if (parsed.success) kept[block] = parsed.data;
+    else dropped.push({ path: block, message: formatIssues(parsed.error.issues) });
+  }
+
+  // Everything kept already validated; this pass only fills zod defaults.
+  const final = configFileSchema.safeParse(kept);
+  if (!final.success) {
+    return { status: 'invalid', error: formatIssues(final.error.issues) };
+  }
+  return { status: dropped.length > 0 ? 'partial' : 'applied', file: final.data, dropped };
+}
 
 /** Validate raw (parsed-JSON) data as a chamba config file. */
 export function parseChambaConfig(raw: unknown): ParseResult {

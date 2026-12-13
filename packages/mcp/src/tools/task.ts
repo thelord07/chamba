@@ -13,7 +13,6 @@
  * directly (inflight-store, never nested, never via `chamba_task_metrics`).
  */
 
-import type { ReposConfig } from '@chamba/core';
 import {
   type AcceptanceCriterion,
   applyScopeChange,
@@ -30,13 +29,11 @@ import {
   joinPath,
   localBasename,
   normalizeWorkItemId,
-  parseChambaConfig,
   reposWithVerifyConfigured,
   type TaskDoc,
   type VerifyRun,
   type VerifyRunCommandResult,
   WORK_ITEM_REGEX,
-  WORKSPACE_DIR,
   wrapVaultData,
 } from '@chamba/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -53,6 +50,7 @@ import {
 import { withVaultLock } from '../parche/mutex.js';
 import { resolveWsRoot } from '../parche/resolve-ws-root.js';
 import type { Services } from '../services.js';
+import { readReposLayers } from '../tasks/config-layers.js';
 import { copyQaEvidence } from '../tasks/evidence-copy.js';
 import {
   generateRunId,
@@ -69,7 +67,6 @@ import { renderOutcomeEvidence, runVerify } from '../tasks/verify-runner.js';
 import { secretWriteGate } from '../write-gate.js';
 
 const TOOL_NAME = 'chamba_task';
-const CONFIG_FILE = `${WORKSPACE_DIR}/config.json`;
 
 const DESCRIPTION =
   'Documento de tarea vivo en el vault + cierre con evidencia real. Acciones: ' +
@@ -371,17 +368,6 @@ function criterionLine(ac: AcceptanceCriterion): string {
   const parts = [`${ac.id} · ${ac.estado} — ${ac.text}`];
   if (ac.reason) parts.push(`razón: ${ac.reason}`);
   return parts.join(' · ');
-}
-
-async function readReposLayer(services: Services, path: string): Promise<ReposConfig | undefined> {
-  try {
-    if (!(await services.fs.exists(path))) return undefined;
-    const text = await services.fs.readFile(path);
-    const parsed = parseChambaConfig(JSON.parse(text));
-    return parsed.ok ? parsed.value : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -888,7 +874,11 @@ async function handleVerify(
   if (!vaultRes.vaultPath || !doc) {
     // No vault, or no document (trivial route, or not opened yet) — nothing
     // to bind/gate against; same degraded behavior as before.
-    return okResult(result.summaryBlock, { blockMarkdown: result.summaryBlock, document: null });
+    return okResult(result.summaryBlock, {
+      blockMarkdown: result.summaryBlock,
+      document: null,
+      ...(result.configProblems.length > 0 ? { configProblems: result.configProblems } : {}),
+    });
   }
   const vaultPath = vaultRes.vaultPath;
 
@@ -934,6 +924,7 @@ async function handleVerify(
     blockMarkdown: result.summaryBlock,
     document: summarizeDoc(updated),
     run: finalRun,
+    ...(result.configProblems.length > 0 ? { configProblems: result.configProblems } : {}),
   });
 }
 
@@ -994,9 +985,8 @@ async function handleClose(
 
   const reposTouched = await deriveReposTouched(services, doc, input.repos, wsRoot);
 
-  const globalLayer = await readReposLayer(services, joinPath(services.homedir, CONFIG_FILE));
-  const projectLayer = await readReposLayer(services, joinPath(wsRoot, CONFIG_FILE));
-  const layers = [globalLayer, projectLayer];
+  // CHAMBA-030: read part by part; a layer with errors is named, not hidden.
+  const { layers, problems: configProblems } = await readReposLayers(services, wsRoot);
 
   // B4: every evidence path chamba itself has recorded for this document —
   // close-gate (pure) validates AC-evidence refs resolve against this set.
@@ -1009,6 +999,7 @@ async function handleClose(
     scopeChanges: doc.scopeChanges,
     lastVerifyRun: lastRun,
     reposWithVerifyConfigured: reposWithVerifyConfigured(layers),
+    configProblems,
     reposTouched,
     knownEvidencePaths,
     documentWorktreePath: doc.worktreePath,
@@ -1220,9 +1211,8 @@ async function handleGet(
   const doc = existing.doc;
 
   const wsRoot = await resolveWsRoot(services);
-  const globalLayer = await readReposLayer(services, joinPath(services.homedir, CONFIG_FILE));
-  const projectLayer = await readReposLayer(services, joinPath(wsRoot, CONFIG_FILE));
-  const layers = [globalLayer, projectLayer];
+  // CHAMBA-030: read part by part; a layer with errors is named, not hidden.
+  const { layers, problems: configProblems } = await readReposLayers(services, wsRoot);
   const lastRun = doc.verifyRuns[doc.verifyRuns.length - 1];
   const reposTouched = await deriveReposTouched(services, doc, undefined, wsRoot);
   const knownEvidencePaths = await resolveKnownEvidencePaths(services, vaultPath, doc);
@@ -1233,6 +1223,7 @@ async function handleGet(
     scopeChanges: doc.scopeChanges,
     lastVerifyRun: lastRun,
     reposWithVerifyConfigured: reposWithVerifyConfigured(layers),
+    configProblems,
     reposTouched,
     knownEvidencePaths,
     documentWorktreePath: doc.worktreePath,

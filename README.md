@@ -393,12 +393,15 @@ connection that won't drop on a flaky spawn. Then: `/orq add a health check endp
 
 **Per-agent config.** First install runs a wizard to pick a model + effort per role
 (orchestrator, planner, reviewer, implementer, tester, qa, summarizer, researcher), with
-efficient defaults pre-set and tuned for token savings: **Opus 5** for the reasoning roles
-(Fable-grade quality at half the API price, same price as Opus 4.8) and **Sonnet 5** for
-execution (intro $2/$10 through Aug 2026). **Fable 5** stays opt-in — and it's included on
+efficient defaults pre-set and tuned for token savings: **Opus 5.5** for the reasoning roles,
+**Sonnet 5.5** for execution and **Haiku 5.5** for summaries. A model you pinned in your
+config keeps winning; the defaults only fill what you left empty. **Fable 5** stays opt-in — and it's included on
 the Claude Max plan (up to 50% of the weekly limit, Claude Code ≥ 2.1.170). Reconfigure with
 `npx @chamba/claude-extras config <show|set|wizard|…>`, or flip the whole cost/quality dial
-at once with `config preset <budget|balanced|quality|fast>`.
+at once with `config preset <budget|balanced|quality|fast>`. A typo in one role (say, an
+unknown model) only drops that role: `config show` marks the file `partial` and lists what was
+dropped, and the rest of the file — other roles, `repos.<repo>.verify`, `worktrees`, `vault` —
+still applies. `doctor`, `chamba_task verify` and the close gate name the file with errors.
 chamba still never calls a model: this only tells your editor's model how to delegate.
 Other editors read the same config via `chamba_get_agent_config`. See the
 [claude-extras README](./packages/claude-extras/README.md#configuration-per-agent-model--effort).

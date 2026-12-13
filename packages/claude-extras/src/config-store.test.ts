@@ -36,8 +36,8 @@ describe('ConfigStore', () => {
     await store.setPreset('budget');
 
     const file = JSON.parse(await fs.readFile(PATH));
-    expect(file.defaults.implementer.model).toBe('claude-haiku-4-5');
-    expect(file.defaults.orchestrator.model).toBe('claude-sonnet-5');
+    expect(file.defaults.implementer.model).toBe('claude-haiku-5-5');
+    expect(file.defaults.orchestrator.model).toBe('claude-sonnet-5-5');
     expect(file.overrides.reviewer.effort).toBe('low');
   });
 

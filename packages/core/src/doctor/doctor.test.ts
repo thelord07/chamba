@@ -198,6 +198,25 @@ describe('runDoctor', () => {
     expect(cfg.detail).toContain('invalid config');
   });
 
+  it('warns on a partial config and names what was dropped (CHAMBA-030)', async () => {
+    const fs = new MemoryFilesystem({
+      '/proj/.chamba/workspace.md': '# Workspace\n',
+      '/proj/.chamba/config.json': JSON.stringify({
+        version: 1,
+        overrides: {
+          implementer: { model: 'claude-sonnet-4-8' },
+          tester: { effort: 'low' },
+        },
+      }),
+    });
+    const report = await runDoctor(input({ fs }));
+    const cfg = byId(report.checks, 'config');
+    expect(cfg.status).toBe('warn');
+    expect(cfg.detail).toContain('partial config at /proj/.chamba/config.json');
+    expect(cfg.detail).toContain("overrides.implementer: model: unknown model 'claude-sonnet-4-8'");
+    expect(cfg.hint).toContain('rest of the file still applies');
+  });
+
   it('renders a report with icons and a summary footer', async () => {
     const text = renderDoctorReport(await runDoctor(input()));
     expect(text).toContain('chamba doctor');

@@ -8,6 +8,7 @@ import {
   type AgentRole,
   ConfigError,
   type FilesystemPort,
+  formatConfigDrops,
   isPresetName,
   joinPath,
   loadConfig,
@@ -59,6 +60,10 @@ export async function formatShow(
     const where = s.path ? ` (${s.path})` : '';
     const note = s.status === 'invalid' ? ` — IGNORED: ${s.error}` : '';
     lines.push(`source: ${s.kind} [${s.status}]${where}${note}`);
+    // CHAMBA-030: a partial layer applied except these parts.
+    for (const drop of formatConfigDrops(s.dropped ?? [])) {
+      lines.push(`  dropped ${drop}`);
+    }
   }
   return lines.join('\n');
 }

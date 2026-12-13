@@ -67,8 +67,8 @@ describe('cmdPreset', () => {
     const msg = await cmdPreset(store, 'budget');
     expect(msg).toContain('budget');
     const file = JSON.parse(await fs.readFile(GLOBAL));
-    expect(file.defaults.implementer.model).toBe('claude-haiku-4-5');
-    expect(file.defaults.planner.model).toBe('claude-sonnet-5');
+    expect(file.defaults.implementer.model).toBe('claude-haiku-5-5');
+    expect(file.defaults.planner.model).toBe('claude-sonnet-5-5');
   });
 
   it('rejects an unknown preset', async () => {
@@ -78,6 +78,26 @@ describe('cmdPreset', () => {
 });
 
 describe('formatShow', () => {
+  it('shows a partial layer with every dropped part and keeps its valid roles (CHAMBA-030)', async () => {
+    const fs = new MemoryFilesystem({
+      [GLOBAL]: JSON.stringify({
+        version: 1,
+        overrides: {
+          planner: { model: 'claude-sonnet-5-5' },
+          implementer: { model: 'claude-sonnet-4-8' },
+        },
+      }),
+    });
+    const out = await formatShow(fs, { globalPath: GLOBAL, projectPath: PROJECT });
+    expect(out).toContain(`source: global [partial] (${GLOBAL})`);
+    expect(out).toContain(
+      "  dropped overrides.implementer: model: unknown model 'claude-sonnet-4-8'",
+    );
+    expect(out).not.toContain('IGNORED');
+    expect(out).toMatch(/^planner\s+claude-sonnet-5-5\s/m);
+    expect(out).toMatch(/^implementer\s+claude-sonnet-5-5\s/m);
+  });
+
   it('reflects a project override and marks the source', async () => {
     const fs = new MemoryFilesystem({
       [PROJECT]: JSON.stringify({
