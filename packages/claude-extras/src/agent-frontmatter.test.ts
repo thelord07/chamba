@@ -18,6 +18,28 @@ describe('parseAgentMarkdown', () => {
   });
 });
 
+describe('renderAgentMarkdown — Anthropic model without effort levels (CHAMBA-031)', () => {
+  it('omits effort for Claude Haiku 4.5 and says why', () => {
+    const out = renderAgentMarkdown(parseAgentMarkdown(ASSET), {
+      model: 'claude-haiku-4-5',
+      effort: 'low',
+      reasoning_priority: 'speed',
+    });
+    expect(out).toMatch(/^model: claude-haiku-4-5$/m);
+    expect(out).not.toMatch(/^effort:/m);
+    expect(out).toContain("# claude-haiku-4-5 has no effort levels; effort 'low' omitted");
+  });
+
+  it('keeps effort for Claude Haiku 5.5, the first Haiku with effort levels', () => {
+    const out = renderAgentMarkdown(parseAgentMarkdown(ASSET), {
+      model: 'claude-haiku-5-5',
+      effort: 'low',
+      reasoning_priority: 'speed',
+    });
+    expect(out).toMatch(/^effort: low$/m);
+  });
+});
+
 describe('renderAgentMarkdown', () => {
   const anthropic: AgentConfig = {
     model: 'claude-sonnet-4-6',

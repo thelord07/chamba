@@ -20,6 +20,15 @@ describe('formatModels', () => {
     expect(out).toContain('gpt-5.5');
     expect(out).toContain('ollama');
   });
+
+  it('shows whether each model has effort levels (Haiku 4.5 has none, CHAMBA-031)', () => {
+    const lines = formatModels().split('\n');
+    const line = (id: string) => lines.find((l) => l.trimStart().startsWith(`${id} `)) ?? '';
+    expect(line('claude-haiku-4-5')).toMatch(/\bno-effort\b/);
+    expect(line('claude-haiku-5-5')).toMatch(/\beffort\b/);
+    expect(line('claude-haiku-5-5')).not.toMatch(/no-effort/);
+    expect(line('llama3.1:8b')).toMatch(/\bno-effort\b/);
+  });
 });
 
 describe('cmdSet', () => {
@@ -48,6 +57,54 @@ describe('cmdSet', () => {
     await expect(cmdSet(store, { role: 'tester', model: 'gpt-9' })).rejects.toBeInstanceOf(
       ConfigError,
     );
+  });
+});
+
+describe('cmdSet over a partial file (CHAMBA-031)', () => {
+  const broken = JSON.stringify({
+    version: 1,
+    overrides: {
+      planner: { model: 'claude-sonnet-5-5', effort: 'medium' },
+      implementer: { model: 'claude-sonnet-4-8', effort: 'medium' },
+    },
+  });
+
+  it('fixing the broken role says the file is valid again', async () => {
+    const fs = new MemoryFilesystem({ [GLOBAL]: broken });
+    const msg = await cmdSet(new ConfigStore(fs, GLOBAL), {
+      role: 'implementer',
+      model: 'claude-sonnet-5-5',
+    });
+    expect(msg).toContain('Set implementer → claude-sonnet-5-5.');
+    expect(msg).toContain('The file is valid again.');
+  });
+
+  it('setting another role names what is still broken', async () => {
+    const fs = new MemoryFilesystem({ [GLOBAL]: broken });
+    const msg = await cmdSet(new ConfigStore(fs, GLOBAL), {
+      role: 'planner',
+      model: 'claude-sonnet-5-5',
+      effort: 'medium',
+    });
+    expect(msg).toContain(
+      "The file still has errors in: overrides.implementer (model: unknown model 'claude-sonnet-4-8'",
+    );
+    expect(msg).not.toContain('valid again');
+  });
+
+  it('a clean write adds no note', async () => {
+    const msg = await cmdSet(new ConfigStore(new MemoryFilesystem({}), GLOBAL), {
+      role: 'tester',
+      model: 'claude-sonnet-5-5',
+    });
+    expect(msg).not.toContain('errors');
+    expect(msg).not.toContain('valid again');
+  });
+
+  it('cmdPreset over a partial file names what is still broken', async () => {
+    const fs = new MemoryFilesystem({ [GLOBAL]: broken });
+    const msg = await cmdPreset(new ConfigStore(fs, GLOBAL), 'fast');
+    expect(msg).toContain('The file still has errors in: overrides.implementer');
   });
 });
 

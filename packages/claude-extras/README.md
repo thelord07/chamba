@@ -148,6 +148,12 @@ The other roles, `repos.<repo>.verify`, `worktrees` and `vault` in that file sti
 broken JSON, a wrong `version` or an unknown top-level key make a file `invalid` (ignored as
 a whole).
 
+`config set`, `config preset` and `config worktrees init` work on such a file. They change only
+the part they touch — which has to end up valid, or nothing is written — and leave every other
+part as it is, broken ones included, so `config set implementer claude-sonnet-5-5` fixes the
+role above. The command then says whether the file is valid again or which parts still have
+errors.
+
 ### Override per project
 
 `~/.chamba/config.json` is your global config; a `./.chamba/config.json` in a repo

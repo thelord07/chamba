@@ -1,4 +1,4 @@
-import { getModel, modelCaveat } from '../models/catalog.js';
+import { getModel, modelCaveat, resolveEffort } from '../models/catalog.js';
 import type { AgentRole } from './roles.js';
 import type { AgentConfig, ResolvedConfig } from './types.js';
 
@@ -21,10 +21,13 @@ const PRIORITY_PHRASE: Record<AgentConfig['reasoning_priority'], string> = {
 export function buildHint(role: AgentRole, cfg: AgentConfig): string {
   const model = getModel(cfg.model);
   const effortPhrase = cfg.effort === 'extreme' ? 'maximum' : cfg.effort;
-  const advisory =
-    model && !model.supports_thinking
+  const advisory = !model
+    ? ''
+    : !model.supports_thinking
       ? ' (this model has no adjustable thinking, so effort is advisory)'
-      : '';
+      : resolveEffort(model, cfg.effort) === null
+        ? ' (this model has no effort levels, so effort is advisory)'
+        : '';
   const caveat = model ? modelCaveat(model) : undefined;
   const caveatText = caveat ? ` Caveat: ${caveat}` : '';
   return `For the ${role} role, use a model ${PRIORITY_PHRASE[cfg.reasoning_priority]}; suggested: ${cfg.model} with ${effortPhrase} effort${advisory}.${caveatText}`;
