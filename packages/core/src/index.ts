@@ -431,6 +431,7 @@ export type {
   TaskDoc,
   TaskEstado,
   TaskRouteProfile,
+  VerifyReposSource,
   VerifyRun,
   VerifyRunCommandResult,
 } from './tasks/task-doc.js';

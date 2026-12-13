@@ -90,6 +90,36 @@ function fullDoc(): TaskDoc {
 }
 
 describe('renderTaskDoc / parseTaskDoc — round trip', () => {
+  it('CHAMBA-032: round-trips the repos a verify run executed and their source', () => {
+    const doc = fullDoc();
+    const base = doc.verifyRuns[0];
+    if (!base) throw new Error('fixture without a run');
+    doc.verifyRuns = [
+      { ...base, repos: ['chamba', 'domi'], reposSource: 'task' },
+      {
+        ...base,
+        runId: 'run-20261113-02',
+        head: undefined,
+        dirty: undefined,
+        repos: ['domi'],
+        reposSource: 'worktree',
+      },
+      { ...base, runId: 'run-20261113-03' },
+    ];
+    const md = renderTaskDoc(doc, { date: '2026-11-13' });
+    expect(md).toContain('repos: chamba,domi (task)');
+    const parsed = parseTaskDoc(md);
+    if ('error' in parsed) throw new Error(parsed.error);
+    const [r1, r2, r3] = parsed.doc.verifyRuns;
+    expect(r1).toMatchObject({ repos: ['chamba', 'domi'], reposSource: 'task', head: 'abc1234' });
+    expect(r1?.worktreePath).toBe('/ws/CHAMBA-022/chamba');
+    expect(r2).toMatchObject({ repos: ['domi'], reposSource: 'worktree' });
+    expect(r2?.worktreePath).toBe('/ws/CHAMBA-022/chamba');
+    expect(r3?.repos).toBeUndefined();
+    expect(r3?.reposSource).toBeUndefined();
+    expect(r3?.worktreePath).toBe('/ws/CHAMBA-022/chamba');
+  });
+
   it('round-trips the main fields for a risky-route document', () => {
     const doc = fullDoc();
     const md = renderTaskDoc(doc, { date: '2026-11-13' });

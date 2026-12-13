@@ -93,15 +93,15 @@ export function validatePlan(input: ValidatePlanInput): ValidationResult {
   }
 
   // 3 & 4. Subtasks: present, with workers, concrete.
-  const subtaskItems = listItems(getSection(sec, 'subtasks'));
-  if (subtaskItems.length === 0) {
+  const subtasks = subtaskItems(sec);
+  if (subtasks.length === 0) {
     issues.push({
       code: 'no-subtasks',
       severity: 'error',
       message: 'No subtasks listed. Break the work into concrete steps.',
     });
   } else {
-    if (!subtaskItems.some((it) => WORKER_RE.test(it))) {
+    if (!subtasks.some((it) => WORKER_RE.test(it))) {
       issues.push({
         code: 'subtask-without-worker',
         severity: 'error',
@@ -109,7 +109,7 @@ export function validatePlan(input: ValidatePlanInput): ValidationResult {
       });
       suggestions.push('Prefix each subtask with the responsible worker.');
     }
-    const vague = subtaskItems.filter((it) => !isConcrete(it)).length;
+    const vague = subtasks.filter((it) => !isConcrete(it)).length;
     if (vague > 0) {
       issues.push({
         code: 'vague-subtask',
@@ -249,43 +249,127 @@ export function validatePlan(input: ValidatePlanInput): ValidationResult {
   return { issues, suggestions, riskFlags };
 }
 
-// --- markdown helpers ---------------------------------------------------------
-
-function sections(plan: string): Map<string, string[]> {
-  const map = new Map<string, string[]>([['', []]]);
-  let current = '';
-  for (const line of plan.split('\n')) {
-    const heading = line.match(/^#{1,6}\s+(.*)$/);
-    if (heading) {
-      current = (heading[1] ?? '').trim().toLowerCase();
-      if (!map.has(current)) map.set(current, []);
-    } else {
-      map.get(current)?.push(line);
-    }
-  }
-  return map;
+/** The subtasks the validator counts in `plan` (CHAMBA-032; exposed for tests). */
+export function planSubtasks(plan: string): string[] {
+  return subtaskItems(sections(plan));
 }
 
-/** Lines under the first heading whose text includes `name`. */
-function getSection(map: Map<string, string[]>, name: string): string[] {
-  for (const [heading, lines] of map) {
-    if (heading.includes(name)) return lines;
+// --- markdown helpers ---------------------------------------------------------
+
+/** One markdown heading and the raw lines that follow it, up to the next heading of any level. */
+interface Section {
+  heading: string;
+  level: number;
+  /** Raw body lines directly under this heading (no nested headings). */
+  lines: string[];
+}
+
+/** Ordered sections; index 0 is the preamble before the first heading (level 0). */
+type Sections = Section[];
+
+const HEADING_RE = /^(#{1,6})\s+(.*)$/;
+
+function sections(plan: string): Sections {
+  const out: Sections = [{ heading: '', level: 0, lines: [] }];
+  for (const line of plan.split('\n')) {
+    const m = line.match(HEADING_RE);
+    if (m) {
+      out.push({
+        heading: (m[2] ?? '').trim().toLowerCase(),
+        level: (m[1] ?? '').length,
+        lines: [],
+      });
+    } else {
+      out[out.length - 1]?.lines.push(line);
+    }
   }
-  return [];
+  return out;
+}
+
+/** Index of the first heading whose text includes `name`, or -1. */
+function findSection(secs: Sections, name: string): number {
+  return secs.findIndex((s, i) => i > 0 && s.heading.includes(name));
+}
+
+/**
+ * The deeper headings that follow `secs[idx]`, up to the next heading of the
+ * same or a shallower level (CHAMBA-032: `### S1` under `## Subtasks`).
+ */
+function nestedSections(secs: Sections, idx: number): Section[] {
+  const parent = secs[idx];
+  if (!parent) return [];
+  const nested: Section[] = [];
+  for (let i = idx + 1; i < secs.length; i++) {
+    const s = secs[i] as Section;
+    if (s.level <= parent.level) break;
+    nested.push(s);
+  }
+  return nested;
+}
+
+/**
+ * Every section whose heading equals the first heading that includes `name`
+ * (a repeated heading adds up, as the old Map-based parser did).
+ */
+function matchingSections(secs: Sections, name: string): number[] {
+  const idx = findSection(secs, name);
+  if (idx < 0) return [];
+  const heading = (secs[idx] as Section).heading;
+  return secs.flatMap((s, i) => (i > 0 && s.heading === heading ? [i] : []));
+}
+
+/**
+ * Lines under the first heading whose text includes `name`, INCLUDING the
+ * lines of the deeper headings nested under it (heading lines themselves are
+ * kept, so `listItems` ignores them but a text check still sees them).
+ */
+function getSection(secs: Sections, name: string): string[] {
+  const lines: string[] = [];
+  for (const idx of matchingSections(secs, name)) {
+    lines.push(...(secs[idx] as Section).lines);
+    for (const s of nestedSections(secs, idx)) {
+      lines.push(`${'#'.repeat(s.level)} ${s.heading}`, ...s.lines);
+    }
+  }
+  return lines;
 }
 
 /** Whether any heading includes `name` (regardless of whether it has body lines). */
-function hasSection(map: Map<string, string[]>, name: string): boolean {
-  for (const heading of map.keys()) {
-    if (heading.includes(name)) return true;
+function hasSection(secs: Sections, name: string): boolean {
+  return findSection(secs, name) >= 0;
+}
+
+/**
+ * Subtasks (CHAMBA-032): the bullets directly under the Subtasks heading
+ * count as before; each nested heading (`### S1 — …`) is ONE subtask whose
+ * text is the heading plus its body, so its own bullets describe it instead
+ * of being counted again.
+ */
+function subtaskItems(secs: Sections): string[] {
+  const items: string[] = [];
+  for (const idx of matchingSections(secs, 'subtasks')) {
+    items.push(...listItems((secs[idx] as Section).lines));
+    const nested = nestedSections(secs, idx);
+    const top = Math.min(...nested.map((s) => s.level));
+    for (let i = 0; i < nested.length; i++) {
+      const s = nested[i] as Section;
+      if (s.level !== top) continue;
+      const body = [...s.lines];
+      for (let j = i + 1; j < nested.length && (nested[j] as Section).level > s.level; j++) {
+        const d = nested[j] as Section;
+        body.push(d.heading, ...d.lines);
+      }
+      const detail = body.map((l) => l.trim()).filter((l) => l.length > 0);
+      items.push([s.heading, ...detail].join(' '));
+    }
   }
-  return false;
+  return items;
 }
 
 /** Text of the first QA-ish section, most specific heading first. */
-function qaSectionText(map: Map<string, string[]>): string {
+function qaSectionText(secs: Sections): string {
   for (const name of ['qa plan', 'acceptance test', 'manual test', 'qa']) {
-    const lines = getSection(map, name);
+    const lines = getSection(secs, name);
     if (lines.length > 0) return lines.join('\n');
   }
   return '';

@@ -279,7 +279,11 @@ evidencia — chamba de verdad los corrió, el agente no se limitó a decir "pas
 tests". Una vez que el documento queda atado a un worktree (lo fija el primer
 `open`/`verify` con `worktreePath`), todo `verify` posterior de ese ticket tiene que
 apuntar al MISMO worktree — apuntar a otro distinto se rechaza, así la evidencia nunca
-queda recolectada contra el checkout equivocado. Configuralos en `repos.<nombre>.verify`, en **cualquiera** de dos capas:
+queda recolectada contra el checkout equivocado. Sin `repos` explícito, `verify` corre
+solo los repos que tocó la tarea — los `repos` dados en `open` o, si no, el nombre del
+repo del worktree —, nunca todos los del workspace; si no puede saberlo, no corre nada y
+pide `repos`. Cada corrida registra qué repos corrió y de dónde salió la lista
+(`explicit` / `task` / `worktree`). Configuralos en `repos.<nombre>.verify`, en **cualquiera** de dos capas:
 `~/.chamba/config.json` (global) o `<raíz-del-workspace>/.chamba/config.json`
 (proyecto) — **nunca** un archivo dentro de un worktree o de un repo clonado: un
 repo hostil o un PR malicioso no puede inyectar un comando por esta vía.

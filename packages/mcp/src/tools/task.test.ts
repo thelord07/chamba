@@ -1483,3 +1483,124 @@ function vi_spyOnStdout(): { calls: unknown[]; restore: () => void } {
     },
   };
 }
+
+// ─── CHAMBA-032: verify defaults to the task's repos ───────────────────────
+
+describe('CHAMBA-032 — verify runs only the repos the task touched', () => {
+  const config = JSON.stringify({
+    version: 1,
+    repos: {
+      chamba: { verify: [{ name: 'chamba', command: 'node', args: ['chamba.js'] }] },
+      domi: { verify: [{ name: 'domi', command: 'node', args: ['domi.js'] }] },
+      parche: { verify: [{ name: 'parche', command: 'node', args: ['parche.js'] }] },
+    },
+  });
+  const threeRepos = {
+    '/ws/.chamba/config.json': config,
+    '/ws/chamba/.git/HEAD': 'ref: refs/heads/main\n',
+    '/ws/domi/.git/HEAD': 'ref: refs/heads/main\n',
+    '/ws/parche/.git/HEAD': 'ref: refs/heads/main\n',
+    '/ws/WORKTREES/X/domi/.git': 'gitdir: /ws/domi/.git/worktrees/domi\n',
+    '/ws/WORKTREES/X/misc/.git': 'gitdir: /ws/domi/.git/worktrees/misc\n',
+  };
+
+  async function setup(openArgs: Record<string, unknown>) {
+    const recorded: RecordedRunCall[] = [];
+    const services = makeServices({ files: threeRepos, process: fakeProcess({}, recorded) });
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', route: 'small', criteria: ['hace X'], ...openArgs },
+    });
+    return { client, services, recorded };
+  }
+
+  function ran(recorded: RecordedRunCall[]): string[] {
+    return recorded.map((c) => c.args[0] ?? '');
+  }
+
+  function runOf(res: Awaited<ReturnType<Client['callTool']>>) {
+    return (res.structuredContent as { run?: { repos?: string[]; reposSource?: string } }).run;
+  }
+
+  it('matrix 1: no repos, doc.repos=[chamba] in a 3-repo workspace → only chamba, source task', async () => {
+    const { client, services, recorded } = await setup({
+      workItem: 'CHAMBA-321',
+      repos: ['chamba'],
+    });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'verify', workItem: 'CHAMBA-321', worktreePath: '/ws/chamba' },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(ran(recorded)).toEqual(['chamba.js']);
+    expect(runOf(res)).toMatchObject({ repos: ['chamba'], reposSource: 'task' });
+    expect(text(res)).toContain('repos: chamba (fuente: task)');
+    const note = await services.fs.readFile('/vault/tareas/chamba-321.md');
+    expect(note).toContain('repos: chamba (task)');
+  });
+
+  it('matrix 2: no repos, no doc.repos, worktree <WORKTREES>/X/domi → only domi, source worktree', async () => {
+    const { client, recorded } = await setup({ workItem: 'CHAMBA-322' });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'verify', workItem: 'CHAMBA-322', worktreePath: '/ws/WORKTREES/X/domi' },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(ran(recorded)).toEqual(['domi.js']);
+    expect(runOf(res)).toMatchObject({ repos: ['domi'], reposSource: 'worktree' });
+  });
+
+  it('matrix 3: no way to tell the repos → error with the hint, nothing runs', async () => {
+    const { client, services, recorded } = await setup({ workItem: 'CHAMBA-323' });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'verify', workItem: 'CHAMBA-323', worktreePath: '/ws/WORKTREES/X/misc' },
+    });
+    expect(res.isError).toBeTruthy();
+    expect(text(res)).toMatch(/pasa `repos` explícito/);
+    expect(recorded).toEqual([]);
+    const note = await services.fs.readFile('/vault/tareas/chamba-323.md');
+    expect(note).not.toContain('- run:');
+  });
+
+  it('matrix 3b: without a task document either, an unknown worktree name still errors', async () => {
+    const recorded: RecordedRunCall[] = [];
+    const services = makeServices({ files: threeRepos, process: fakeProcess({}, recorded) });
+    const { client } = await connect(services);
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'verify', workItem: 'CHAMBA-324', worktreePath: '/ws/WORKTREES/X/misc' },
+    });
+    expect(res.isError).toBeTruthy();
+    expect(recorded).toEqual([]);
+  });
+
+  it('matrix 4: explicit repos still wins over doc.repos (source explicit) and is filtered against the map', async () => {
+    const { client, recorded } = await setup({ workItem: 'CHAMBA-325', repos: ['chamba'] });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'verify',
+        workItem: 'CHAMBA-325',
+        worktreePath: '/ws/chamba',
+        repos: ['chamba', 'parche'],
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(ran(recorded)).toEqual(['chamba.js', 'parche.js']);
+    expect(runOf(res)).toMatchObject({ repos: ['chamba', 'parche'], reposSource: 'explicit' });
+
+    const unknown = await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'verify',
+        workItem: 'CHAMBA-325',
+        worktreePath: '/ws/chamba',
+        repos: ['nope'],
+      },
+    });
+    expect(unknown.isError).toBeTruthy();
+    expect(text(unknown)).toMatch(/repo\(s\) desconocido\(s\)/);
+  });
+});

@@ -277,7 +277,10 @@ chamba actually ran them, the agent didn't just report "tests passed". Once a do
 is bound to a worktree (the first `open` or `verify` with a `worktreePath` sets it),
 every later `verify` for that ticket must target that SAME worktree — pointing it at a
 different one is rejected, so evidence can never be collected against the wrong
-checkout. Configure them
+checkout. Without an explicit `repos`, `verify` runs only the repos the task touched —
+the `repos` given at `open`, else the worktree's repo name — never every repo in the
+workspace; if it can't tell, it runs nothing and asks for `repos`. The run records which
+repos it ran and where that list came from (`explicit` / `task` / `worktree`). Configure them
 under `repos.<name>.verify` in **either** `~/.chamba/config.json` (global) or
 `<workspace-root>/.chamba/config.json` (project) — **never** a file inside a worktree
 or a cloned repo: a hostile repo or PR can't inject a command this way.

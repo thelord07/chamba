@@ -69,7 +69,13 @@ export interface VerifyRun {
    * defense-in-depth for a document edited or carried over oddly.
    */
   worktreePath?: string;
+  /** CHAMBA-032: repos this run executed. */
+  repos?: string[];
+  /** CHAMBA-032: where `repos` came from — the call, the task document, or the worktree's name. */
+  reposSource?: VerifyReposSource;
 }
+
+export type VerifyReposSource = 'explicit' | 'task' | 'worktree';
 
 export interface EvidenceRef {
   /** Vault-relative path. */
@@ -226,8 +232,14 @@ function renderEvidenceBlock(verifyRuns: VerifyRun[], evidence: EvidenceRef[]): 
   const lines: string[] = [];
   for (const run of verifyRuns) {
     const headPart = run.head ? ` · head: ${run.head}${run.dirty ? ' (sucio)' : ' (limpio)'}` : '';
+    const reposPart =
+      run.repos && run.repos.length > 0
+        ? ` · repos: ${run.repos.join(',')}${run.reposSource ? ` (${run.reposSource})` : ''}`
+        : '';
     const worktreePart = run.worktreePath ? ` · worktree: ${run.worktreePath}` : '';
-    lines.push(`- run: ${run.runId} · ${run.date} · nivel: ${run.level}${headPart}${worktreePart}`);
+    lines.push(
+      `- run: ${run.runId} · ${run.date} · nivel: ${run.level}${headPart}${reposPart}${worktreePart}`,
+    );
     for (const cmd of run.commands) {
       const flags = [cmd.timedOut ? 'timeout' : null, cmd.truncated ? 'truncado' : null]
         .filter(Boolean)
@@ -442,7 +454,7 @@ function parseEvidenceBlock(body: string): { verifyRuns: VerifyRun[]; evidence: 
   let current: VerifyRun | undefined;
   for (const line of body.split('\n')) {
     const runMatch = line.match(
-      /^-\s*run:\s*(\S+)\s*·\s*(\S+)\s*·\s*nivel:\s*(executed|reported-by-agent)(?:\s*·\s*head:\s*(\S+)\s*\((limpio|sucio)\))?(?:\s*·\s*worktree:\s*(.+?)\s*$)?/,
+      /^-\s*run:\s*(\S+)\s*·\s*(\S+)\s*·\s*nivel:\s*(executed|reported-by-agent)(?:\s*·\s*head:\s*(\S+)\s*\((limpio|sucio)\))?(?:\s*·\s*repos:\s*([A-Za-z0-9._,-]+)(?:\s*\((explicit|task|worktree)\))?)?(?:\s*·\s*worktree:\s*(.+?)\s*$)?/,
     );
     if (runMatch) {
       current = {
@@ -451,7 +463,9 @@ function parseEvidenceBlock(body: string): { verifyRuns: VerifyRun[]; evidence: 
         level: (runMatch[3] ?? 'executed') as VerifyRun['level'],
         commands: [],
         ...(runMatch[4] ? { head: runMatch[4], dirty: runMatch[5] === 'sucio' } : {}),
-        ...(runMatch[6] ? { worktreePath: runMatch[6] } : {}),
+        ...(runMatch[6] ? { repos: runMatch[6].split(',').filter((r) => r.length > 0) } : {}),
+        ...(runMatch[7] ? { reposSource: runMatch[7] as VerifyReposSource } : {}),
+        ...(runMatch[8] ? { worktreePath: runMatch[8] } : {}),
       };
       verifyRuns.push(current);
       continue;
