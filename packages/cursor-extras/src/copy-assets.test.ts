@@ -97,3 +97,64 @@ describe('cursor-extras copy-assets — command files (CHAMBA-020)', () => {
     });
   }
 });
+
+// ── CHAMBA-026: un solo agente por defecto, delegar solo con razón ────────────────
+describe('cursor-extras copy-assets — qa.md command + diagnostician.md agent (CHAMBA-026)', () => {
+  it('qa.md command copy is byte-identical to the claude-extras source', () => {
+    const source = readFileSync(commandSourcePath('qa'), 'utf8');
+    expect(readCommandCopy('qa')).toBe(source);
+  });
+
+  it('diagnostician.md agent copy is byte-identical to the claude-extras source', () => {
+    expect(readCopy('diagnostician')).toBe(readSource('diagnostician'));
+  });
+});
+
+const DELEGATION_REASONS = [
+  'exploration',
+  'parallel_writers',
+  'context_backstop',
+  'independent_verifier',
+  'cheaper_model',
+];
+
+describe('cursor-extras copy-assets — delegation-by-reason keywords (CHAMBA-026)', () => {
+  for (const cmd of COMMANDS) {
+    describe(`${cmd}.md`, () => {
+      it('does not default to "richest orchestration" or "fan out"', () => {
+        expect(readCommandCopy(cmd)).not.toMatch(/fan(ning)? out|richest orchestration/i);
+      });
+
+      it('does not use a file count as an escalation trigger', () => {
+        expect(readCommandCopy(cmd)).not.toMatch(/15 file|15 archivos/i);
+      });
+
+      it('does not mention plan_review as a phase', () => {
+        expect(readCommandCopy(cmd)).not.toContain('plan_review');
+      });
+
+      it('does not contain the old duplicated-pause-instrumentation wording', () => {
+        expect(readCommandCopy(cmd)).not.toMatch(/already had|only adds|still only instruments/i);
+      });
+
+      for (const reason of DELEGATION_REASONS) {
+        it(`names the delegation reason "${reason}"`, () => {
+          expect(readCommandCopy(cmd)).toContain(reason);
+        });
+      }
+
+      it("emits kind='delegation'", () => {
+        expect(readCommandCopy(cmd)).toContain("kind='delegation'");
+      });
+    });
+  }
+
+  it('qa.md command does not default to "richest orchestration" or "fan out"', () => {
+    const source = readFileSync(commandSourcePath('qa'), 'utf8');
+    expect(source).not.toMatch(/fan(ning)? out|richest orchestration/i);
+  });
+
+  it('reviewer.md agent copy has an ## Inputs section', () => {
+    expect(readCopy('reviewer')).toContain('## Inputs');
+  });
+});

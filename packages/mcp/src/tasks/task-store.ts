@@ -92,7 +92,7 @@ export function validateTaskNotePath(workItem: string): WorkItemPathResult {
   if (isInvalidPath(rel, 'win32')) {
     return {
       ok: false,
-      error: `el id de tarea "${workItem}" produce una ruta de archivo inválida; usá solo caracteres alfanuméricos, puntos y guiones.`,
+      error: `el id de tarea "${workItem}" produce una ruta de archivo inválida; usa solo caracteres alfanuméricos, puntos y guiones.`,
     };
   }
   return { ok: true, rel };
@@ -158,8 +158,8 @@ export async function readTaskDoc(
     if (expected !== parsed.storedDigest) {
       const msg =
         'el documento de la tarea fue editado a mano en bloques que gestiona chamba ' +
-        '(criterios de aceptación, evidencia/verify, cambios de alcance); usá update/' +
-        'scope_change/verify para registrar el cambio, o revertí la edición manual.';
+        '(criterios de aceptación, evidencia/verify, cambios de alcance); usa update/' +
+        'scope_change/verify para registrar el cambio, o revierte la edición manual.';
       if (opts.enforceIntegrity === false) {
         return { found: true, doc: parsed.doc, integrityViolation: true };
       }

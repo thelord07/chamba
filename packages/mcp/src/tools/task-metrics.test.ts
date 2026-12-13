@@ -622,6 +622,330 @@ describe('chamba_task_metrics — CHAMBA-024 fases y pausas', () => {
     expect(schema.additionalProperties).toBe(false);
     await server.close();
   });
+
+  // CHAMBA-026 (T-M1): listTools también publica `agent`, sin convertir el
+  // schema registrado en union — el footgun más caro del plan (riesgo #1).
+  it('listTools publica agent, y kind incluye delegation', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'chamba_task_metrics');
+    const schema = tool?.inputSchema as {
+      properties?: { kind?: { enum?: string[] } } & Record<string, unknown>;
+      additionalProperties?: boolean;
+    };
+    expect(schema.properties?.agent).toBeDefined();
+    expect(schema.properties?.kind?.enum).toContain('delegation');
+    expect(schema.additionalProperties).toBe(false);
+    await server.close();
+  });
+});
+
+describe('chamba_task_metrics — CHAMBA-026 delegaciones (T-M1)', () => {
+  it('una delegación válida suma a count/byReason/byAgent', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-001',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-001',
+        kind: 'delegation',
+        agent: 'reviewer',
+        reason: 'independent_verifier',
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-001',
+        kind: 'delegation',
+        agent: 'diagnostician',
+        reason: 'exploration',
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: { action: 'end', workItem: 'DEL-001', testsPassed: true, delivered: true },
+    });
+
+    const raw = await services.fs.readFile('/proj/.chamba/metrics/tasks.jsonl');
+    const [m] = parseTaskMetricsJsonl(raw);
+    expect(m?.delegations).toEqual({
+      count: 2,
+      byReason: { independent_verifier: 1, exploration: 1 },
+      byAgent: { reviewer: 1, diagnostician: 1 },
+    });
+    await server.close();
+  });
+
+  it('end escribe delegations SIEMPRE, incluido count: 0 (G1b)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-002',
+        routeSuggested: 'small',
+        source: 'ticket',
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: { action: 'end', workItem: 'DEL-002', testsPassed: true, delivered: true },
+    });
+
+    const raw = await services.fs.readFile('/proj/.chamba/metrics/tasks.jsonl');
+    const [m] = parseTaskMetricsJsonl(raw);
+    expect(m?.delegations).toEqual({ count: 0, byReason: {}, byAgent: {} });
+    await server.close();
+  });
+
+  it('agent fuera del enum → isError (sin agregar la delegación)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-003',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-003',
+        kind: 'delegation',
+        agent: 'other',
+        reason: 'exploration',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=delegation sin agent → isError', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-004',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-004',
+        kind: 'delegation',
+        reason: 'exploration',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=delegation con reason de pausa humana → isError (cruce de enums)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-005',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-005',
+        kind: 'delegation',
+        agent: 'reviewer',
+        reason: 'risky_confirm',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=human_wait_start con reason de delegación → isError (cruce de enums)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-006',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006',
+        kind: 'human_wait_start',
+        reason: 'cheaper_model',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=human_wait_end con reason de delegación → isError (cruce de enums, al revés)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-006B',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006B',
+        kind: 'human_wait_end',
+        reason: 'cheaper_model',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=human_wait_end con reason de pausa humana válido → no error', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-006C',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006C',
+        kind: 'human_wait_start',
+        reason: 'clarification',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006C',
+        kind: 'human_wait_end',
+        reason: 'clarification',
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    await server.close();
+  });
+
+  it('kind=phase_start con reason → isError ("reason" no aplica a una fase)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-006D',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006D',
+        kind: 'phase_start',
+        phase: 'implement',
+        reason: 'clarification',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=phase_end con reason → isError ("reason" no aplica a una fase)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-006E',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'event',
+        workItem: 'DEL-006E',
+        kind: 'phase_end',
+        phase: 'implement',
+        reason: 'other',
+      },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
+
+  it('kind=verify con agent → isError (agent solo aplica a delegation)', async () => {
+    const services = makeServices();
+    const { client, server } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'DEL-007',
+        routeSuggested: 'risky',
+        source: 'ticket',
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: { action: 'event', workItem: 'DEL-007', kind: 'verify', agent: 'reviewer' },
+    });
+    expect(res.isError).toBeTruthy();
+    await server.close();
+  });
 });
 
 describe('chamba_task_metrics — CHAMBA-024 advancingClock (ms exactos a nivel tool)', () => {
@@ -710,6 +1034,47 @@ describe('chamba_task_metrics — CHAMBA-024 advancingClock (ms exactos a nivel 
     expect(m?.phases?.context?.humanWaitMs).toBe(STEP_MS);
     expect(m?.phases?.context?.ms).toBe(3 * STEP_MS); // 0 → 6000
     expect(m?.phases?.context?.inferred).toBe(true);
+
+    await server.close();
+  });
+});
+
+describe('chamba_task_metrics — CHAMBA-026 elapsed (G3/T-M2)', () => {
+  it('start/event/end devuelven elapsed, creciendo con el reloj inyectado', async () => {
+    const STEP_MS = 1_000;
+    const services = makeServices(undefined, advancingClock('2026-11-07T10:00:00Z', STEP_MS));
+    const { client, server } = await connect(services);
+
+    const start = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: {
+        action: 'start',
+        workItem: 'EL-001',
+        routeSuggested: 'small',
+        source: 'ticket',
+      },
+    });
+    expect((start.structuredContent as { elapsed?: { ms: number } } | undefined)?.elapsed?.ms).toBe(
+      0,
+    );
+
+    const event = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: { action: 'event', workItem: 'EL-001', kind: 'verify' },
+    });
+    const eventElapsed = (event.structuredContent as { elapsed?: { ms: number } } | undefined)
+      ?.elapsed;
+    expect(eventElapsed?.ms).toBeGreaterThan(0);
+
+    const end = await client.callTool({
+      name: 'chamba_task_metrics',
+      arguments: { action: 'end', workItem: 'EL-001', testsPassed: true, delivered: true },
+    });
+    const endElapsed = (
+      end.structuredContent as { elapsed?: { ms: number; source: string } } | undefined
+    )?.elapsed;
+    expect(endElapsed?.ms).toBeGreaterThan(eventElapsed?.ms ?? 0);
+    expect(endElapsed?.source).toBe('metrics_start');
 
     await server.close();
   });

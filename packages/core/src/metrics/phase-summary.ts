@@ -7,6 +7,13 @@
  * no la suma de fases. La diferencia es `unaccountedMs` ("sin fase / traspasos").
  */
 
+import {
+  DELEGATION_AGENTS,
+  DELEGATION_REASONS,
+  type DelegationAgent,
+  type DelegationReason,
+  type DelegationsRecord,
+} from './delegations.js';
 import type { MetricRoute, TaskMetric } from './task-metrics.js';
 import { HUMAN_WAIT_REASONS, type HumanWaitReason, PHASES, type Phase } from './task-phases.js';
 
@@ -37,6 +44,26 @@ export interface HumanWaitStat {
   }>;
 }
 
+/** CHAMBA-026 (G2): delegaciones agregadas por ruta. */
+export interface DelegationsStat {
+  /** Tickets del grupo con el campo `delegations` presente (count === 0 incluido). */
+  ticketsWithRecord: number;
+  /** Tickets del grupo con `delegations.count > 0`. */
+  ticketsWithAny: number;
+  /**
+   * CHAMBA-026 (ronda de arreglos, c): tickets del grupo con el campo
+   * `delegations` presente pero inválido (jsonl editado a mano) — ya cuentan
+   * en `malformed` global, pero sin esto desaparecían silenciosamente de
+   * `ticketsWithRecord` (quedan indistinguibles de un ticket que nunca tuvo
+   * el campo).
+   */
+  malformed: number;
+  total: number;
+  medianPerTicket: number;
+  byReason: Array<{ reason: DelegationReason; count: number }>;
+  byAgent: Array<{ agent: DelegationAgent; count: number }>;
+}
+
 export interface PhasesReport {
   byRoute: Array<{
     route: MetricRoute;
@@ -54,13 +81,22 @@ export interface PhasesReport {
       outsideHumanWait: { ms: number; medianMs: number; pctOfTotal: number };
     };
     humanWaits: HumanWaitStat;
+    /** CHAMBA-026 (G2). */
+    delegations: DelegationsStat;
   }>;
-  /** Líneas sin `phases` (previas a 1.16.0). */
+  /** Líneas sin `phases`/`humanWaits`/`delegations` (previas a 1.16.0). */
   withoutBreakdown: number;
   /** Líneas con `phases` no utilizable (jsonl editado a mano). */
   malformed: number;
   /** accountedMs > wallMs. */
   inconsistent: number;
+  /** CHAMBA-026 (G1b): líneas sin `delegations` (previas a 1.18.0). */
+  withoutDelegations: number;
+  /**
+   * CHAMBA-026 (ronda de arreglos, c): líneas con `delegations` presente pero
+   * inválido — subconjunto de `malformed`, contado aparte para el pie.
+   */
+  delegationsMalformed: number;
   perTicket: Array<{
     workItem: string;
     route: MetricRoute;
@@ -68,6 +104,12 @@ export interface PhasesReport {
     unaccountedPct: number;
     pauses: number;
     blockedMs: number;
+    /**
+     * CHAMBA-026 (ronda de arreglos, d): `null` cuando el ticket no tiene
+     * (o tiene malformado) el campo `delegations` — "n/d", nunca `0`. Un `0`
+     * real significa que el registro existe y su `count` es cero.
+     */
+    delegations: number | null;
   }>;
 }
 
@@ -102,6 +144,37 @@ function validPhaseRecord(raw: unknown): { ms: number; count: number } | undefin
   return { ms: r.ms, count: r.count };
 }
 
+/**
+ * Valida un `DelegationsRecord` crudo (posible jsonl editado a mano): mismo
+ * criterio que `validPhaseRecord` — nunca produce NaN, rechaza claves fuera
+ * de los enums cerrados. `undefined` → el ticket se cuenta en `malformed`.
+ */
+function validDelegationsRecord(raw: unknown): DelegationsRecord | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!isFiniteNonNegative(r.count)) return undefined;
+  if (typeof r.byReason !== 'object' || r.byReason === null) return undefined;
+  if (typeof r.byAgent !== 'object' || r.byAgent === null) return undefined;
+
+  const byReason: Partial<Record<DelegationReason, number>> = {};
+  for (const [key, value] of Object.entries(r.byReason as Record<string, unknown>)) {
+    if (!(DELEGATION_REASONS as readonly string[]).includes(key) || !isFiniteNonNegative(value)) {
+      return undefined;
+    }
+    byReason[key as DelegationReason] = value;
+  }
+
+  const byAgent: Partial<Record<DelegationAgent, number>> = {};
+  for (const [key, value] of Object.entries(r.byAgent as Record<string, unknown>)) {
+    if (!(DELEGATION_AGENTS as readonly string[]).includes(key) || !isFiniteNonNegative(value)) {
+      return undefined;
+    }
+    byAgent[key as DelegationAgent] = value;
+  }
+
+  return { count: r.count, byReason, byAgent };
+}
+
 interface ValidatedTicket {
   workItem: string;
   route: MetricRoute;
@@ -127,6 +200,14 @@ interface ValidatedTicket {
   humanWaitByReason: Partial<
     Record<HumanWaitReason, { count: number; ms: number; inferred: boolean }>
   >;
+  /** CHAMBA-026 (G2) — undefined cuando el ticket no trae `delegations` (o es malformado). */
+  delegations?: DelegationsRecord;
+  /**
+   * CHAMBA-026 (ronda de arreglos, c): true cuando `delegations` SÍ estaba
+   * presente en la línea pero no pasó `validDelegationsRecord` — distinto de
+   * no haber traído el campo en absoluto.
+   */
+  delegationsMalformed: boolean;
   inconsistent: boolean;
 }
 
@@ -219,6 +300,18 @@ function validateTicket(m: TaskMetric): { ticket?: ValidatedTicket; malformed: b
 
   const inconsistent = accountedMs > wallMs;
 
+  let delegations: DelegationsRecord | undefined;
+  let delegationsMalformed = false;
+  if (m.delegations !== undefined) {
+    const valid = validDelegationsRecord(m.delegations);
+    if (!valid) {
+      malformed = true;
+      delegationsMalformed = true;
+    } else {
+      delegations = valid;
+    }
+  }
+
   return {
     malformed,
     ticket: {
@@ -234,6 +327,8 @@ function validateTicket(m: TaskMetric): { ticket?: ValidatedTicket; malformed: b
       humanWaitCount,
       humanWaitMs,
       humanWaitByReason,
+      delegations,
+      delegationsMalformed,
       inconsistent,
     },
   };
@@ -245,13 +340,27 @@ export function summarizePhases(
   metrics: TaskMetric[],
   opts?: { route?: MetricRoute },
 ): PhasesReport {
-  const withBreakdown = metrics.filter((m) => m.phases !== undefined || m.humanWaits !== undefined);
+  // CHAMBA-026 (T-C4): `delegations` entra también al filtro y al `continue`
+  // de abajo — un ticket que solo trae delegaciones (sin `phases`/
+  // `humanWaits`) no debe perderse ni contar como "sin desglose".
+  const withBreakdown = metrics.filter(
+    (m) => m.phases !== undefined || m.humanWaits !== undefined || m.delegations !== undefined,
+  );
   const withoutBreakdown = metrics.length - withBreakdown.length;
 
   let malformed = 0;
+  // CHAMBA-026 (G1b) — distinto de `withoutBreakdown`: cuenta específicamente
+  // las líneas sin el campo `delegations` (anteriores a 1.18.0), global,
+  // independiente de `opts.route` (mismo patrón que `malformed`/`inconsistent`).
+  // Calculado dentro del mismo recorrido de `metrics` en lugar de una pasada
+  // completa aparte.
+  let withoutDelegations = 0;
   const validated: ValidatedTicket[] = [];
   for (const m of metrics) {
-    if (m.phases === undefined && m.humanWaits === undefined) continue;
+    if (m.delegations === undefined) withoutDelegations += 1;
+    if (m.phases === undefined && m.humanWaits === undefined && m.delegations === undefined) {
+      continue;
+    }
     const { ticket, malformed: isMalformed } = validateTicket(m);
     if (isMalformed) malformed += 1;
     if (ticket) validated.push(ticket);
@@ -262,6 +371,10 @@ export function summarizePhases(
   // `opts.route` (B1 de la review ronda 1: antes se contaba después del
   // filtro por ruta, subestimando el total cuando se pasa --route).
   const inconsistent = validated.filter((t) => t.inconsistent).length;
+  // CHAMBA-026 (ronda de arreglos, c) — mismo patrón: global, subconjunto de
+  // `malformed`, para que un registro de delegaciones inválido no desaparezca
+  // sin dejar rastro en el pie del render.
+  const delegationsMalformed = validated.filter((t) => t.delegationsMalformed).length;
 
   const routeScoped = opts?.route ? validated.filter((t) => t.route === opts.route) : validated;
   // perTicket y byRoute excluyen los inconsistentes (su % y mediana no son
@@ -367,6 +480,41 @@ export function summarizePhases(
       });
     }
 
+    // CHAMBA-026 (G2): delegaciones del grupo. `withRecord` = tickets con el
+    // campo presente (count === 0 incluido, por la decisión de G1b); la
+    // mediana se calcula sobre esa misma base, no sobre todo el grupo.
+    const delegationsWithRecord = group.filter((t) => t.delegations !== undefined);
+    const delegationsTotal = delegationsWithRecord.reduce(
+      (s, t) => s + (t.delegations?.count ?? 0),
+      0,
+    );
+    const delegationsByReason: DelegationsStat['byReason'] = [];
+    for (const reason of DELEGATION_REASONS) {
+      const count = delegationsWithRecord.reduce(
+        (s, t) => s + (t.delegations?.byReason[reason] ?? 0),
+        0,
+      );
+      if (count > 0) delegationsByReason.push({ reason, count });
+    }
+    const delegationsByAgent: DelegationsStat['byAgent'] = [];
+    for (const agent of DELEGATION_AGENTS) {
+      const count = delegationsWithRecord.reduce(
+        (s, t) => s + (t.delegations?.byAgent[agent] ?? 0),
+        0,
+      );
+      if (count > 0) delegationsByAgent.push({ agent, count });
+    }
+    const delegations: DelegationsStat = {
+      ticketsWithRecord: delegationsWithRecord.length,
+      ticketsWithAny: delegationsWithRecord.filter((t) => (t.delegations?.count ?? 0) > 0).length,
+      // CHAMBA-026 (ronda de arreglos, c).
+      malformed: group.filter((t) => t.delegationsMalformed).length,
+      total: delegationsTotal,
+      medianPerTicket: median(delegationsWithRecord.map((t) => t.delegations?.count ?? 0)),
+      byReason: delegationsByReason,
+      byAgent: delegationsByAgent,
+    };
+
     return {
       route,
       tickets: group.length,
@@ -383,6 +531,7 @@ export function summarizePhases(
         medianBlockedMs: median(blockedPerTicket),
         byReason,
       },
+      delegations,
     };
   });
 
@@ -410,10 +559,22 @@ export function summarizePhases(
       unaccountedPct: t.wallMs > 0 ? (100 * discountedMs) / t.wallMs : 0,
       pauses: t.humanWaitCount,
       blockedMs: t.humanWaitMs,
+      // CHAMBA-026 (ronda de arreglos, d): `null` ("n/d") cuando el ticket no
+      // trae (o trae malformado) `delegations` — nunca `0`, que significa
+      // "el registro existe y su count es cero".
+      delegations: t.delegations ? t.delegations.count : null,
     };
   });
 
-  return { byRoute, withoutBreakdown, malformed, inconsistent, perTicket };
+  return {
+    byRoute,
+    withoutBreakdown,
+    malformed,
+    inconsistent,
+    withoutDelegations,
+    delegationsMalformed,
+    perTicket,
+  };
 }
 
 // ─── Render ─────────────────────────────────────────────────────────────────
@@ -504,12 +665,34 @@ export function renderPhasesTable(report: PhasesReport): string {
       lines.push(`    ${r.reason}: ${r.count} (mediana ${value})`);
     }
     lines.push('');
+
+    // CHAMBA-026 (G2): bloque de delegaciones, después de "Pausas al humano:".
+    const d = group.delegations;
+    lines.push('Delegaciones:');
+    lines.push(
+      `  tickets con registro: ${d.ticketsWithRecord}/${group.tickets}, con ≥1 delegación: ${d.ticketsWithAny}, mediana/ticket: ${d.medianPerTicket}, total: ${d.total}`,
+    );
+    if (d.byReason.length > 0) {
+      lines.push(`    por razón: ${d.byReason.map((r) => `${r.reason} ${r.count}`).join(', ')}`);
+    }
+    if (d.byAgent.length > 0) {
+      lines.push(`    por agente: ${d.byAgent.map((a) => `${a.agent} ${a.count}`).join(', ')}`);
+    }
+    // CHAMBA-026 (ronda de arreglos, c): visible aquí, por ruta — antes
+    // desaparecía silenciosamente de `ticketsWithRecord` y del pie.
+    if (d.malformed > 0) {
+      lines.push(`    ${d.malformed} con registro de delegaciones malformado — ignorado(s).`);
+    }
+    lines.push('');
   }
 
   lines.push('Por ticket:');
   for (const t of report.perTicket) {
+    // CHAMBA-026 (ronda de arreglos, d): "n/d" cuando no hay registro, nunca
+    // un `0` indistinguible de un registro real con count cero.
+    const deleg = t.delegations === null ? 'n/d' : t.delegations;
     lines.push(
-      `  ${t.workItem} [${t.route}] dominante=${t.dominantPhase ?? 'sin fase / traspasos'} sinFase=${t.unaccountedPct.toFixed(1)}% pausas=${t.pauses} bloqueado=${formatDuration(t.blockedMs)}`,
+      `  ${t.workItem} [${t.route}] dominante=${t.dominantPhase ?? 'sin fase / traspasos'} sinFase=${t.unaccountedPct.toFixed(1)}% pausas=${t.pauses} bloqueado=${formatDuration(t.blockedMs)} deleg=${deleg}`,
     );
   }
 
@@ -520,9 +703,19 @@ export function renderPhasesTable(report: PhasesReport): string {
   if (report.malformed > 0) {
     lines.push(`${report.malformed} ticket(s) con datos de fase malformados — ignorados.`);
   }
+  if (report.delegationsMalformed > 0) {
+    lines.push(
+      `${report.delegationsMalformed} ticket(s) con registro de delegaciones malformado — ignorado(s) (incluidos en los ${report.malformed} de arriba).`,
+    );
+  }
   if (report.inconsistent > 0) {
     lines.push(
       `${report.inconsistent} ticket(s) inconsistentes (tiempo contado > reloj de pared) — excluidos de medianas y %.`,
+    );
+  }
+  if (report.withoutDelegations > 0) {
+    lines.push(
+      `${report.withoutDelegations} ticket(s) sin registro de delegaciones (líneas anteriores a 1.18.0).`,
     );
   }
 

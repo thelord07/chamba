@@ -244,6 +244,102 @@ describe('runMetricsCli — CHAMBA-024 --phases', () => {
   });
 });
 
+describe('runMetricsCli — CHAMBA-026 (T-M3): --phases con delegaciones', () => {
+  const DELEGATION_FIXTURE: TaskMetric[] = [
+    makeMetric({
+      workItem: 'D1',
+      routeFinal: 'small',
+      startedAt: '2026-11-01T08:00:00Z',
+      endedAt: '2026-11-01T08:10:00Z',
+      phases: { plan: { ms: 60_000, count: 1 } },
+      delegations: {
+        count: 2,
+        byReason: { exploration: 1, independent_verifier: 1 },
+        byAgent: { diagnostician: 1, reviewer: 1 },
+      },
+    }),
+    makeMetric({
+      workItem: 'D2',
+      routeFinal: 'small',
+      startedAt: '2026-11-02T08:00:00Z',
+      endedAt: '2026-11-02T08:10:00Z',
+      phases: { plan: { ms: 60_000, count: 1 } },
+      delegations: { count: 0, byReason: {}, byAgent: {} },
+    }),
+    // sin `delegations` — línea anterior a 1.18.0
+    makeMetric({
+      workItem: 'D3',
+      routeFinal: 'small',
+      startedAt: '2026-11-03T08:00:00Z',
+      endedAt: '2026-11-03T08:10:00Z',
+      phases: { plan: { ms: 60_000, count: 1 } },
+    }),
+    // CHAMBA-026 (ronda de arreglos, e): otra ruta, con una razón/agente que
+    // no aparecen en ningún ticket `small` — discriminante real del filtro
+    // por ruta (sin este ticket, `--route small` no excluía nada).
+    makeMetric({
+      workItem: 'D4',
+      routeFinal: 'risky',
+      startedAt: '2026-11-04T08:00:00Z',
+      endedAt: '2026-11-04T08:10:00Z',
+      phases: { plan: { ms: 60_000, count: 1 } },
+      delegations: {
+        count: 1,
+        byReason: { cheaper_model: 1 },
+        byAgent: { planner: 1 },
+      },
+    }),
+  ];
+  const DELEGATION_JSONL = DELEGATION_FIXTURE.map(serializeTaskMetric).join('');
+
+  it('imprime el bloque "Delegaciones:" con razones y agentes, y deleg=N por ticket', async () => {
+    const deps = makeDeps({ '/proj/.chamba/metrics/tasks.jsonl': DELEGATION_JSONL });
+    await runMetricsCli(['--phases'], deps);
+    const output = deps.captured.join('\n');
+
+    expect(output).toContain('Delegaciones:');
+    expect(output).toMatch(/tickets con registro: 2\/3, con ≥1 delegación: 1.*total: 2/);
+    expect(output).toContain('exploration 1');
+    expect(output).toContain('independent_verifier 1');
+    expect(output).toContain('diagnostician 1');
+    expect(output).toContain('reviewer 1');
+
+    expect(output).toMatch(/D1.*deleg=2/);
+    expect(output).toMatch(/D2.*deleg=0/);
+    // CHAMBA-026 (ronda de arreglos, d): D3 no tiene `delegations` en
+    // absoluto — "n/d" ("no disponible"), nunca `0` (indistinguible de D2,
+    // que SÍ tiene el registro con count cero).
+    expect(output).toMatch(/D3.*deleg=n\/d/);
+
+    // D3 no tiene `delegations` en absoluto — cuenta en el pie global.
+    expect(output).toContain('1 ticket(s) sin registro de delegaciones');
+
+    expect(deps.exit).toHaveBeenCalledWith(0);
+  });
+
+  it('--route small filtra también el bloque de delegaciones', async () => {
+    const deps = makeDeps({ '/proj/.chamba/metrics/tasks.jsonl': DELEGATION_JSONL });
+    await runMetricsCli(['--phases', '--route', 'small'], deps);
+    const output = deps.captured.join('\n');
+    expect(output).toContain('Delegaciones:');
+    // CHAMBA-026 (ronda de arreglos, e): discriminante real — D4 es `risky`
+    // y trae `cheaper_model`/`planner`, que no aparecen en ningún ticket
+    // `small`; con `--route small` deben quedar afuera por completo.
+    expect(output).not.toContain('D4');
+    expect(output).not.toContain('cheaper_model');
+    expect(output).not.toContain('planner');
+    expect(deps.exit).toHaveBeenCalledWith(0);
+  });
+
+  it('la salida por defecto (sin --phases) no cambia por el fixture con delegaciones', async () => {
+    const deps = makeDeps({ '/proj/.chamba/metrics/tasks.jsonl': DELEGATION_JSONL });
+    await runMetricsCli([], deps);
+    const output = deps.captured.join('\n');
+    expect(output).not.toContain('Delegaciones:');
+    expect(deps.exit).toHaveBeenCalledWith(0);
+  });
+});
+
 describe('runMetricsCli — AC-8b/T4e: bloque "Pausas al humano" + "Por ticket"', () => {
   it('cuenta pausas por motivo (final_review n/d) y lista "Por ticket" con pauses/blockedMs', async () => {
     const withWaits: TaskMetric[] = [

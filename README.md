@@ -143,8 +143,8 @@ the log directory and worktrees.
 | `chamba_create_worktrees` | `{ ticket, repos?, workItem? }` | Multi-repo worktrees for a ticket (config-driven); keeps branches |
 | `chamba_cleanup_worktrees` | `{ ticket, repos? }` | Removes a ticket's worktrees, **keeps every branch** |
 | `chamba_classify_task` | `{ task, repos?, planText?, acceptanceCriteria?, knownRepos? }` | Classifies a task into one of 4 routes (trivial, small, substantial, risky) using deterministic heuristics — no LLM. Signals: risk terms (auth, DB, payments, crypto, PII, prod, secrets), ticket completeness, repos involved, triviality. Returns `{ route, reasons (≤5, in Spanish), signals, confidence, overridable }`. Powers `/ticket` and `/orq` |
-| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Records task-progress metrics without storing ticket text or secrets. `start` begins tracking (opens the `context` phase); `event` logs a milestone (`planReview`, `verify`, `escalation`, `override`) or a phase/human-wait boundary (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end` — CHAMBA-024); `end` closes and appends one line to `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Lock is in-process; chamba never sees tokens |
-| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Keeps a live task document in the vault (CHAMBA-022) and gates `close` behind real evidence. `open` creates it (idempotent, skipped for the `trivial` route); `update` edits progress/checklist/AC status (never the AC text); `scope_change` is the only way to add/reopen/discard a criterion; `evidence` copies QA output within a budget; `verify` runs the repo's configured commands via `ProcessPort.run` (never a shell string) and records exit codes + redacted output; `close` refuses to close without real evidence (or an explicit, user-approved `partial`); `get` returns the document + next step + close-gate status for `/ticket resume` |
+| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Records task-progress metrics without storing ticket text or secrets. `start` begins tracking (opens the `context` phase); `event` logs a milestone (`planReview`, `verify`, `escalation`, `override`) a phase/human-wait boundary (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`), or a subagent launch (`delegation`, with closed-enum `agent` and `reason`); `end` closes and appends one line to `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Every successful response includes `elapsed` (time since `start`). Lock is in-process; chamba never sees tokens |
+| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Keeps a live task document in the vault (CHAMBA-022) and gates `close` behind real evidence. `open` creates it (idempotent, skipped for the `trivial` route); `update` edits progress/checklist/AC status (never the AC text); `scope_change` is the only way to add/reopen/discard a criterion; `evidence` copies QA output within a budget; `verify` runs the repo's configured commands via `ProcessPort.run` (never a shell string) and records exit codes + redacted output; `close` refuses to close without real evidence (or an explicit, user-approved `partial`); `get` returns the document + next step + close-gate status for `/ticket resume`. Every successful response includes `elapsed` when the ticket has metrics in flight |
 | `chamba_create_worktree` / `chamba_create_worktrees` | `{ …, workItem? }` | Optional `workItem` (CHAMBA-024): attributes the tool's own git time to that task's `phases.setup.toolMs` in `chamba_task_metrics`. Best-effort — never changes the tool's result, never fails it. |
 
 ## How it works
@@ -177,12 +177,17 @@ vault memory. **The model contributes:** reasoning, decisions, code.
 `chamba_classify_task`. The route is announced in one line and you can override it
 with `--route`.
 
+All work happens in line, by the one model driving the editor — there is no separate
+planner/implementer/reviewer hand-off by default, and no `plan_review` phase; a subagent
+only gets a piece of the work for a named reason (e.g. the exploration needed is large, or
+two independent large units can run in parallel).
+
 | Route | Plan | Plan review | Verification | When |
 |---|---|---|---|---|
 | **trivial** | 3-line inline summary | no | lint + existing tests | typo, copy, color, patch bump, rename |
-| **small** | brief plan by implementer (≤ 10 lines) | no | tests + 1 reviewer pass | scoped change, 1 repo, no risk signals |
-| **substantial** | planner | máx. 2 rondas | re-verify máx. 2 rondas | multi-repo, vague scope, scope words (refactor, migrate, redesign, rewrite, new module), a major dependency bump or a non-patch framework/runtime upgrade (react, nestjs, expo, typescript, node…), or any weak risk signal (admin, access, role, index…) |
-| **risky** | planner + `needs-approval` | máx. 2 rondas | reviewer focused on risk + DB guard (CHAMBA-013) | strong risk (DB migration, token/session lifetime, payments: checkout, price, discount, refund, invoice…, crypto, prod, secrets) or ≥ 2 auth/payment terms |
+| **small** | brief plan, in line (≤ 10 lines) | no | tests + review your own diff | scoped change, 1 repo, no risk signals |
+| **substantial** | plan in line, saved | `chamba_review_plan`, máx. 2 rondas | re-verify + review your own diff, máx. 2 rondas | multi-repo, vague scope, scope words (refactor, migrate, redesign, rewrite, new module), a major dependency bump or a non-patch framework/runtime upgrade (react, nestjs, expo, typescript, node…), or any weak risk signal (admin, access, role, index…) |
+| **risky** | plan in line + `needs-approval`, saved | `chamba_review_plan`, máx. 2 rondas | same loop, plus `independent_verifier`: a reviewer with clean context audits the final diff, and chamba's guard against destructive DB commands (`migrate reset`, `--force-reset`, `--accept-data-loss`, `DROP`, `TRUNCATE`, `dropdb`) | strong risk (DB migration, token/session lifetime, payments: checkout, price, discount, refund, invoice…, crypto, prod, secrets) or ≥ 2 auth/payment terms |
 
 **Examples from the classifier test suite:**
 
@@ -221,14 +226,21 @@ desglose" — no breakdown):
   samples only come from non-inferred pauses, and `final_review` always closes
   `inferred` right before `end`), `other`.
 - **`test` phase scope:** in `substantial`/`risky`, `/ticket`'s `test` phase sums the
-  tester subagent's run (step 6) **and** the full verification suite (step 7) — they
+  in-loop test run during implementation **and** the full verification suite — they
   share the same phase, summed across rounds. In `trivial`/`small`, only the suite run
   (there's no separate tester step) counts.
+- `delegations: { count, byReason, byAgent }` — written on every line from 1.18.0 on,
+  `count: 0` included, so "no subagents" is distinguishable from an older line without
+  the field. `/ticket` and `/orq` work inline by default and launch a subagent only with
+  a named reason: `exploration`, `parallel_writers`, `context_backstop`,
+  `independent_verifier` (risky only) or `cheaper_model`. `agent` is one of `planner`,
+  `implementer`, `tester`, `reviewer`, `qa`, `diagnostician`. The prompts no longer emit
+  `plan_review` as a phase; it stays in the enum so older lines keep parsing.
 
 ```bash
 npx @chamba/mcp metrics                         # table by route, split by source (ticket / orq) + total
 npx @chamba/mcp metrics --since 30d             # filter by the last 30 days (also: 24h, 2w)
-npx @chamba/mcp metrics --phases --route small --since 30d  # per-phase medians/p90/% + human-wait breakdown
+npx @chamba/mcp metrics --phases --route small --since 30d  # per-phase medians/p90/% + human-wait and delegation breakdown
 ```
 
 `--phases` computes each phase's `%` **over the ticket's wall clock**

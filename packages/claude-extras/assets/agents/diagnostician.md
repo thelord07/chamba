@@ -11,7 +11,9 @@ Your output is meant to be **pasted into the ticket**, and optionally handed to
 `/ticket -p` later to actually implement the fix. You are the front half of a ticket;
 the back half (worktrees, implementer, tests, QA) stays off.
 
-Do this, in order:
+Your goal: a diagnosis backed by evidence, plus a fix plan someone else can execute.
+The only fixed order is **call `chamba_triage_ticket` first** — everything after it
+is a deliverable, not a sequence:
 
 1. **Check the ticket for missing info.** Call `chamba_triage_ticket` with the ticket
    text. Fold what it flags into a **## Missing info** section — the concrete questions the

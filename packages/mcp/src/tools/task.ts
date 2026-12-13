@@ -42,6 +42,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Logger } from 'pino';
 import { z } from 'zod';
+import { type Elapsed, elapsedLine, readElapsed } from '../metrics/elapsed.js';
 import {
   getMutex,
   listInflightIds,
@@ -300,11 +301,28 @@ export function registerTask(server: McpServer, logger: Logger, services: Servic
       // returned). `close`'s own `taskEvidence` write happens HERE, under
       // `metricsMutex` — never nested inside `taskMutex` — exactly like
       // `recordToolSpan` (metrics-span.ts).
-      if (isClosedOutcome(result)) {
-        return await finalizeClose(result, services, logger);
+      const final = isClosedOutcome(result)
+        ? await finalizeClose(result, services, logger)
+        : (result ?? errResult('Error inesperado en chamba_task.'));
+
+      // G3 (T-M2): `elapsed` en toda respuesta exitosa, sin lock (lectura sin
+      // mutex — las escrituras de inflight ya son atómicas tmp+rename) y
+      // fuera de la sección crítica de `taskMutex`/`metricsMutex` (D-9).
+      // `resolveWsRoot` también entra al try — puede andar el árbol de
+      // directorios buscando el marker del workspace y fallar; cualquier
+      // fallo de cualquiera de los dos se traga — nunca rompe la respuesta
+      // de chamba_task.
+      if (!('isError' in final && final.isError)) {
+        try {
+          const wsRoot = await resolveWsRoot(services);
+          const elapsed = await readElapsed(services, wsRoot, parsed.workItem);
+          if (elapsed) return withElapsed(final, elapsed);
+        } catch {
+          // best-effort: omit `elapsed`, never fail the response.
+        }
       }
 
-      return result ?? errResult('Error inesperado en chamba_task.');
+      return final;
     },
   );
 }
@@ -325,6 +343,28 @@ function okResult(text: string, structured?: Record<string, unknown>) {
 
 function errResult(text: string) {
   return { isError: true as const, content: [{ type: 'text' as const, text }] };
+}
+
+/**
+ * G3 (T-M2): agrega `elapsed` a una respuesta exitosa de `chamba_task` — la
+ * línea de texto (para el modelo que ignora `structuredContent`) y el canal
+ * estructurado. Nunca se llama sobre `errResult` (ver el dispatcher).
+ */
+function withElapsed<
+  T extends {
+    content: Array<{ type: 'text'; text: string }>;
+    structuredContent?: Record<string, unknown>;
+  },
+>(res: T, elapsed: Elapsed): T {
+  const lastIdx = res.content.length - 1;
+  const content = res.content.map((c, i) =>
+    i === lastIdx ? { ...c, text: `${c.text}\n${elapsedLine(elapsed)}` } : c,
+  );
+  return {
+    ...res,
+    content,
+    structuredContent: { ...(res.structuredContent ?? {}), elapsed },
+  };
 }
 
 function criterionLine(ac: AcceptanceCriterion): string {
@@ -423,7 +463,7 @@ async function handleOpen(
 ) {
   if (input.route === 'trivial') {
     return okResult(
-      `Ruta trivial para ${input.workItem}: no se crea documento. Usá chamba_task action='verify' si hay comandos configurados y pegá el resultado en chamba_summarize_to_vault.`,
+      `Ruta trivial para ${input.workItem}: no se crea documento. Usa chamba_task action='verify' si hay comandos configurados y pega el resultado en chamba_summarize_to_vault.`,
       { document: null, route: 'trivial' },
     );
   }
@@ -526,7 +566,7 @@ async function handleUpdate(
   if ('error' in existing) return errResult(existing.error);
   if (!existing.found) {
     return errResult(
-      `no existe un documento de tarea para ${input.workItem}; llamá a 'open' primero.`,
+      `no existe un documento de tarea para ${input.workItem}; llama a 'open' primero.`,
     );
   }
   const doc = existing.doc;
@@ -645,7 +685,7 @@ async function handleScopeChange(
   if ('error' in existing) return errResult(existing.error);
   if (!existing.found) {
     return errResult(
-      `no existe un documento de tarea para ${input.workItem}; llamá a 'open' primero.`,
+      `no existe un documento de tarea para ${input.workItem}; llama a 'open' primero.`,
     );
   }
   const doc = existing.doc;
@@ -699,7 +739,7 @@ async function handleEvidence(
   if ('error' in existing) return errResult(existing.error);
   if (!existing.found) {
     return errResult(
-      `no existe un documento de tarea para ${input.workItem}; llamá a 'open' primero.`,
+      `no existe un documento de tarea para ${input.workItem}; llama a 'open' primero.`,
     );
   }
   const doc = existing.doc;
@@ -830,7 +870,7 @@ async function handleVerify(
     if (caseFoldLocal(realWorktreePath, style) !== caseFoldLocal(realDoc, style)) {
       return errResult(
         `verify debe correr sobre el worktree de ${input.workItem} ("${doc.worktreePath}"), no "${input.worktreePath}". ` +
-          'Si el worktree cambió legítimamente, abrí la tarea de nuevo (open) desde el worktree correcto.',
+          'Si el worktree cambió legítimamente, abre la tarea de nuevo (open) desde el worktree correcto.',
       );
     }
   }
@@ -945,7 +985,7 @@ async function handleClose(
   if ('error' in existing) return errResult(existing.error);
   if (!existing.found) {
     return errResult(
-      `no existe un documento de tarea para ${input.workItem}; llamá a 'open' primero.`,
+      `no existe un documento de tarea para ${input.workItem}; llama a 'open' primero.`,
     );
   }
   const doc = existing.doc;
@@ -980,7 +1020,7 @@ async function handleClose(
 
   if (!gate.ok) {
     return errResult(
-      `no se puede cerrar ${input.workItem} — no lo rodees: resolvé lo que falta o pedí cierre parcial con aprobación del usuario.\n` +
+      `no se puede cerrar ${input.workItem} — no lo rodees: resuelve lo que falta o pide cierre parcial con aprobación del usuario.\n` +
         gate.missing.map((m) => `- ${m}`).join('\n'),
     );
   }

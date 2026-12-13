@@ -8,7 +8,7 @@
  *   - Confirmation requirement for risky
  *   - Escalation (D3) guidance
  *   - "máx. 2 rondas" (not "6 rounds" / "6 rondas")
- *   - small route: no planner, no plan review
+ *   - small route: brief plan in line (no planner delegation, no `chamba_review_plan`)
  *   - chamba_task_metrics milestone calls present
  */
 import { readFileSync } from 'node:fs';
@@ -73,8 +73,8 @@ for (const { name, content } of PROMPTS) {
       expect(content).toMatch(/unexpected repo|repo no previsto/i);
     });
 
-    it('mentions escalation trigger: >15 files', () => {
-      expect(content).toMatch(/15 file|15 archivos/i);
+    it('does not use a file count as an escalation trigger', () => {
+      expect(content).not.toMatch(/15 file|15 archivos/i);
     });
 
     it('mentions escalation trigger: .env* files', () => {
@@ -140,23 +140,25 @@ for (const { name, content } of PROMPTS) {
   });
 }
 
-// ── small route: no planner, no plan review ────────────────────────────────────
-describe('ticket.md — small route: no planner, no plan review', () => {
+// ── small route: plan in line, no plan review ────────────────────────────────────
+describe('ticket.md — small route: plan in line, no plan review', () => {
   const ticket = readCommand('ticket');
 
-  it('small route does not invoke the planner subagent for plan', () => {
-    // The small case explicitly says "no chamba_review_plan" and "skip step 3"
+  it('small route does not call chamba_review_plan', () => {
     expect(ticket).toMatch(/small.{0,300}No `chamba_review_plan`/is);
   });
 
-  it('small route skips plan review (skip step 3)', () => {
-    expect(ticket).toMatch(/small.{0,300}Skip step 3/is);
+  it('small route writes a brief inline plan, not delegated to the planner', () => {
+    expect(ticket).toMatch(/small.{0,80}brief plan/is);
   });
 
-  it('small route does not emit planReview events', () => {
-    // The planReview event is only described in step 3 which is skipped for small
-    // Verify: the skip/skip-step-3 instruction appears for small
-    expect(ticket).toMatch(/small.{0,500}skip step 3/is);
+  it('small route does not emit a planReview event (only substantial/risky do)', () => {
+    const smallIdx = ticket.indexOf('**small:**');
+    const substantialIdx = ticket.indexOf('**substantial or risky:**');
+    const planReviewIdx = ticket.indexOf("kind='planReview'");
+    expect(smallIdx).toBeGreaterThan(-1);
+    expect(substantialIdx).toBeGreaterThan(smallIdx);
+    expect(planReviewIdx).toBeGreaterThan(substantialIdx);
   });
 });
 
@@ -182,12 +184,13 @@ describe('ticket.md — source: ticket', () => {
   });
 });
 
-// ── risky: DB guard reminder ──────────────────────────────────────────────────────
-describe('ticket.md — risky route: DB guard (CHAMBA-013)', () => {
+// ── risky: destructive-DB-command guard ───────────────────────────────────────────
+describe('ticket.md — risky route: destructive-DB-command guard', () => {
   const ticket = readCommand('ticket');
 
-  it('mentions CHAMBA-013 guard in risky verification', () => {
-    expect(ticket).toContain('CHAMBA-013');
+  it('describes the guard by what it does, not by an opaque ticket ID', () => {
+    expect(ticket).toMatch(/destructive-DB-command guard/i);
+    expect(ticket).not.toContain('CHAMBA-013');
   });
 
   it('mentions DB wipe patterns in risky context', () => {
@@ -198,21 +201,17 @@ describe('ticket.md — risky route: DB guard (CHAMBA-013)', () => {
 // ── CHAMBA-024: fases + pausas al humano (T5) ──────────────────────────────
 
 /**
- * Líneas base: el tamaño de cada prompt en `0b0e59d` (release 1.16.0),
- * ANTES de cualquier cambio de CHAMBA-022 — el re-anclaje a 1.16.0 que la
- * nota de CHAMBA-024 dejaba pendiente explícitamente (N2). Re-anclarlos al
- * tamaño actual (ya con `chamba_task`) dejaría el presupuesto en papel
- * mojado: el delta de abajo mide específicamente lo que ESTE ticket agrega
- * sobre esos 232/119, y debe quedar ≤ 45 líneas.
+ * `ticket.md`/`orq.md` must come out of this ticket STRICTLY shorter than they
+ * were right before it (one agent by default, delegation by reason, a single
+ * pause list). `MAIN_LINES` pins that "before" count; `MAX_LINES` is a hard cap
+ * ratcheted down to the real count this change achieved, so the budget can't
+ * silently grow back up in a later change.
  *
- * Contados con `git show 0b0e59d:<path> | wc -l` (cuenta saltos de línea,
- * no "elementos" de un split) — el conteo de abajo usa el mismo criterio
- * para no introducir un off-by-one: `content.split('\n').length` cuenta un
- * elemento vacío extra cuando el archivo termina en `\n` (y ambos commands
- * siempre lo hacen), así que se resta 1 en ese caso.
+ * Contados con `content.split('\n').length` (resta 1 cuando el archivo termina
+ * en `\n`, que es siempre el caso de estos dos commands).
  */
-const BASELINE_LINES: Record<string, number> = { 'ticket.md': 232, 'orq.md': 119 };
-const MAX_LINE_DELTA = 45; // presupuesto de observación acordado en el plan CHAMBA-024
+const MAIN_LINES: Record<string, number> = { 'ticket.md': 257, 'orq.md': 139 };
+const MAX_LINES: Record<string, number> = { 'ticket.md': 255, 'orq.md': 138 };
 
 function countLines(content: string): number {
   const parts = content.split('\n').length;
@@ -223,7 +222,6 @@ const ALL_PHASES = [
   'context',
   'setup',
   'plan',
-  'plan_review',
   'implement',
   'test',
   'review',
@@ -324,11 +322,12 @@ for (const { name, content } of PROMPTS) {
       expect(content).toMatch(/do not retry|no retry|no reintentes/i);
     });
 
-    it('line delta over the 1.16.0 baseline stays within budget', () => {
+    it('is strictly shorter than it was before this ticket (CHAMBA-026)', () => {
       const lines = countLines(content);
-      // biome-ignore lint/style/noNonNullAssertion: name is always one of the two baselines
-      const baseline = BASELINE_LINES[name]!;
-      expect(lines - baseline).toBeLessThanOrEqual(MAX_LINE_DELTA);
+      // biome-ignore lint/style/noNonNullAssertion: name is always one of the two files
+      expect(lines).toBeLessThan(MAIN_LINES[name]!);
+      // biome-ignore lint/style/noNonNullAssertion: name is always one of the two files
+      expect(lines).toBeLessThanOrEqual(MAX_LINES[name]!);
     });
   });
 }
@@ -353,5 +352,128 @@ describe('orq.md — CHAMBA-024 setup phase + workItem', () => {
 
   it('passes workItem= to chamba_create_worktree', () => {
     expect(orq).toMatch(/chamba_create_worktree.{0,200}workItem=/s);
+  });
+});
+
+// ── CHAMBA-026: un solo agente por defecto, delegar solo con razón ────────────────
+const DELEGATION_REASONS = [
+  'exploration',
+  'parallel_writers',
+  'context_backstop',
+  'independent_verifier',
+  'cheaper_model',
+];
+
+describe('ticket.md / orq.md / qa.md — CHAMBA-026 delegation rule', () => {
+  const qa = readFileSync(commandPath('qa'), 'utf8');
+  const SCOPED = [
+    { name: 'ticket.md', content: readCommand('ticket') },
+    { name: 'orq.md', content: readCommand('orq') },
+    { name: 'qa.md', content: qa },
+  ];
+
+  for (const { name, content } of SCOPED) {
+    describe(name, () => {
+      it('does not default to "richest orchestration" or "fan out"', () => {
+        expect(content).not.toMatch(/fan(ning)? out|richest orchestration/i);
+      });
+    });
+  }
+
+  for (const reason of DELEGATION_REASONS) {
+    it(`ticket.md and orq.md name the delegation reason "${reason}"`, () => {
+      expect(readCommand('ticket')).toContain(reason);
+      expect(readCommand('orq')).toContain(reason);
+    });
+  }
+
+  it("ticket.md and orq.md emit kind='delegation' with agent and reason", () => {
+    for (const content of [readCommand('ticket'), readCommand('orq')]) {
+      expect(content).toContain("kind='delegation'");
+      expect(content).toContain('agent=');
+      expect(content).toContain('reason=');
+    }
+  });
+
+  it('qa.md reduces orchestration to a single co-pilot line', () => {
+    expect(qa).toMatch(/single co-pilot/i);
+  });
+});
+
+describe('ticket.md / orq.md — CHAMBA-026 plan_review no longer a phase', () => {
+  for (const { name, content } of PROMPTS) {
+    it(`${name} does not mention plan_review as a phase`, () => {
+      expect(content).not.toContain('plan_review');
+    });
+
+    it(`${name} does not contain the old duplicated-pause-instrumentation wording`, () => {
+      expect(content).not.toMatch(/already had|only adds|still only instruments/i);
+    });
+  }
+
+  it("ticket.md and orq.md still emit kind='planReview' for the heuristic review pass", () => {
+    expect(readCommand('ticket')).toContain("kind='planReview'");
+    expect(readCommand('orq')).toContain("kind='planReview'");
+  });
+});
+
+describe('ticket.md — CHAMBA-026 pause list includes the D3-escalates-to-risky reconfirmation', () => {
+  const ticket = readCommand('ticket');
+
+  it('names the risky_confirm reconfirmation near the D3 escalation', () => {
+    expect(ticket).toMatch(/D3[\s\S]{0,200}risky_confirm|risky_confirm[\s\S]{0,200}D3/i);
+  });
+});
+
+describe('ticket.md — CHAMBA-026 valid reasons to ask at the clarification gate', () => {
+  const ticket = readCommand('ticket');
+  const VALID_REASONS = [
+    'change in scope',
+    'destructive or irreversible',
+    'permissions or security',
+    'cost of verifying',
+    'external effect',
+    'residual risk',
+    'change in delivery',
+  ];
+
+  for (const reason of VALID_REASONS) {
+    it(`mentions "${reason}" as a valid reason to ask`, () => {
+      expect(ticket.toLowerCase()).toMatch(new RegExp(reason.replace(/ /g, '\\s+')));
+    });
+  }
+});
+
+describe('agents/reviewer.md — CHAMBA-026 clean-context inputs', () => {
+  const reviewer = readFileSync(
+    fileURLToPath(new URL('../assets/agents/reviewer.md', import.meta.url)),
+    'utf8',
+  );
+
+  it('has an ## Inputs section', () => {
+    expect(reviewer).toContain('## Inputs');
+  });
+
+  it('says it is launched with a clean context, receiving paths not summaries', () => {
+    expect(reviewer).toMatch(/clean context/i);
+  });
+
+  it('ignores the implementer narrative or conversation if handed it', () => {
+    expect(reviewer).toMatch(/ignore it/i);
+  });
+});
+
+describe('agents/diagnostician.md — CHAMBA-026 objective over fixed order', () => {
+  const diagnostician = readFileSync(
+    fileURLToPath(new URL('../assets/agents/diagnostician.md', import.meta.url)),
+    'utf8',
+  );
+
+  it('does not say "Do this, in order"', () => {
+    expect(diagnostician).not.toContain('Do this, in order');
+  });
+
+  it('still calls chamba_triage_ticket first', () => {
+    expect(diagnostician).toMatch(/call `chamba_triage_ticket` first/i);
   });
 });

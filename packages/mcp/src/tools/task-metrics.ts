@@ -20,6 +20,8 @@
  */
 
 import type {
+  DelegationAgent,
+  DelegationReason,
   HumanWaitReason,
   InflightMetric,
   MetricRoute,
@@ -29,8 +31,12 @@ import type {
   TaskMetric,
 } from '@chamba/core';
 import {
+  applyDelegation,
   applyPhaseEvent,
   closeOpenSpans,
+  DELEGATION_AGENTS,
+  DELEGATION_REASONS,
+  emptyDelegations,
   emptyPhaseState,
   ensureGitignored,
   findGitRoot,
@@ -42,6 +48,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Logger } from 'pino';
 import { z } from 'zod';
+import { computeElapsed, elapsedLine } from '../metrics/elapsed.js';
 import {
   getMutex,
   listInflightIds,
@@ -61,10 +68,12 @@ const TOOL_NAME = 'chamba_task_metrics';
 const DESCRIPTION =
   'Registra métricas de progreso para un ticket (sin texto libre, sin secretos). ' +
   'Acciones: start (inicia el seguimiento, abre la fase context), event ' +
-  '(planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end), ' +
-  'end (cierra y persiste la métrica). `phase` y `reason` son enums cerrados. ' +
+  '(planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation), ' +
+  'end (cierra y persiste la métrica). `phase`, `reason` y `agent` son enums cerrados. ' +
+  'Cada delegación (CHAMBA-026) se registra con kind="delegation", agent y reason. ' +
   'Los datos se guardan en <wsRoot>/.chamba/metrics/tasks.jsonl. ' +
-  'chamba no ve tokens; usa este tool en cada hito del flujo /ticket o /orq.';
+  'chamba no ve tokens; usa este tool en cada hito del flujo /ticket o /orq. ' +
+  'Toda respuesta exitosa incluye `elapsed` (transcurrido desde el start de métricas) cuando hay seguimiento activo.';
 
 const workItemSchema = z
   .string()
@@ -84,9 +93,15 @@ const eventKindSchema = z.enum([
   'phase_end',
   'human_wait_start',
   'human_wait_end',
+  'delegation',
 ]);
 const phaseSchema = z.enum(PHASES);
-const reasonSchema = z.enum(HUMAN_WAIT_REASONS);
+const delegationAgentSchema = z.enum(DELEGATION_AGENTS);
+// B1/R7: `reason` tiene doble significado — motivo de pausa humana O razón de
+// delegación (CHAMBA-026). El schema REGISTRADO y el interno comparten esta
+// unión; la discriminación real por `kind` vive en el `superRefine` de
+// `eventInputSchema`, nunca en el tipo.
+const reasonSchema = z.enum([...HUMAN_WAIT_REASONS, ...DELEGATION_REASONS]);
 
 // ─── Action schemas (internos, NO .strict() — B1/R9) ───────────────────────
 //
@@ -117,29 +132,102 @@ const eventInputSchema = z
     toRoute: routeSchema.optional(),
     phase: phaseSchema.optional(),
     reason: reasonSchema.optional(),
+    agent: delegationAgentSchema.optional(),
   })
   .superRefine((value, ctx) => {
-    if ((PHASE_EVENT_KINDS as readonly string[]).includes(value.kind) && !value.phase) {
+    if ((PHASE_EVENT_KINDS as readonly string[]).includes(value.kind)) {
+      if (!value.phase) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `"phase" es requerido para kind="${value.kind}".`,
+          path: ['phase'],
+        });
+      }
+      // CHAMBA-026 (ronda de arreglos, b): ningún prompt ni test envía
+      // `reason` junto a phase_start/phase_end — `reason` es propio de las
+      // pausas humanas y de las delegaciones, nunca de una fase.
+      if (value.reason !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `"reason" no aplica a kind="${value.kind}".`,
+          path: ['reason'],
+        });
+      }
+    }
+    if (value.kind === 'human_wait_start') {
+      if (!value.reason) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"reason" es requerido para kind="human_wait_start".',
+          path: ['reason'],
+        });
+      } else if (!(HUMAN_WAIT_REASONS as readonly string[]).includes(value.reason)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"reason" debe ser un motivo de pausa humana para kind="human_wait_start".',
+          path: ['reason'],
+        });
+      }
+    }
+    // CHAMBA-026 (ronda de arreglos, b): `human_wait_end` acepta `reason`
+    // opcional (lo usa `applyPhaseEvent` para verificar la pausa que cierra),
+    // pero igual debe ser uno de HUMAN_WAIT_REASONS — nunca una razón de
+    // delegación (cruce de enums, el mismo caso que ya se cubre al revés en
+    // kind="human_wait_start"/kind="delegation").
+    if (
+      value.kind === 'human_wait_end' &&
+      value.reason !== undefined &&
+      !(HUMAN_WAIT_REASONS as readonly string[]).includes(value.reason)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `"phase" es requerido para kind="${value.kind}".`,
-        path: ['phase'],
+        message: '"reason" debe ser un motivo de pausa humana para kind="human_wait_end".',
+        path: ['reason'],
       });
     }
-    if (value.kind === 'human_wait_start' && !value.reason) {
+    if (value.kind === 'delegation') {
+      if (!value.agent) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"agent" es requerido para kind="delegation".',
+          path: ['agent'],
+        });
+      }
+      if (!value.reason) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"reason" es requerido para kind="delegation".',
+          path: ['reason'],
+        });
+      } else if (!(DELEGATION_REASONS as readonly string[]).includes(value.reason)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"reason" debe ser una razón de delegación para kind="delegation".',
+          path: ['reason'],
+        });
+      }
+      if (value.phase !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"phase" no aplica a kind="delegation".',
+          path: ['phase'],
+        });
+      }
+    }
+    if (value.kind !== 'delegation' && value.agent !== undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: '"reason" es requerido para kind="human_wait_start".',
-        path: ['reason'],
+        message: '"agent" solo aplica a kind="delegation".',
+        path: ['agent'],
       });
     }
     if (
       (LEGACY_EVENT_KINDS as readonly string[]).includes(value.kind) &&
-      (value.phase !== undefined || value.reason !== undefined)
+      (value.phase !== undefined || value.reason !== undefined || value.agent !== undefined)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `"phase"/"reason" no aplican a kind="${value.kind}".`,
+        message: `"phase"/"reason"/"agent" no aplican a kind="${value.kind}".`,
         path: ['kind'],
       });
     }
@@ -235,7 +323,7 @@ export function registerTaskMetrics(server: McpServer, logger: Logger, services:
           kind: eventKindSchema
             .optional()
             .describe(
-              '[event] planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end.',
+              '[event] planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation.',
             ),
           toRoute: routeSchema.optional().describe('[event/escalation] Nueva ruta al escalar.'),
           phase: phaseSchema
@@ -243,7 +331,12 @@ export function registerTaskMetrics(server: McpServer, logger: Logger, services:
             .describe('[event/phase_start|phase_end] Fase del flujo (enum cerrado).'),
           reason: reasonSchema
             .optional()
-            .describe('[event/human_wait_start] Motivo de la pausa al humano (enum cerrado).'),
+            .describe(
+              '[event/human_wait_start] Motivo de la pausa al humano, o [event/delegation] razón de la delegación (enums cerrados — cuál aplica depende de "kind").',
+            ),
+          agent: delegationAgentSchema
+            .optional()
+            .describe('[event/delegation] Agente al que se delegó (enum cerrado del roster).'),
           testsPassed: z.boolean().optional().describe('[end] ¿Pasaron todos los tests?'),
           qaResult: z
             .enum(['pass', 'fail', 'skipped'])
@@ -350,6 +443,7 @@ async function handleStart(
     source: input.source as MetricSource,
     phases: {},
     humanWaits: { count: 0, ms: 0, byReason: {} },
+    delegations: emptyDelegations(),
     activePhase: { phase: 'context', startedAt: now },
   };
 
@@ -358,6 +452,7 @@ async function handleStart(
 
   return okResult(
     `Métricas iniciadas para ${input.workItem} (ruta: ${input.routeSuggested}, fuente: ${input.source}).`,
+    computeElapsed(now, now),
   );
 }
 
@@ -430,6 +525,12 @@ async function handleEvent(
       }
       break;
     }
+    case 'delegation':
+      inflight.delegations = applyDelegation(inflight.delegations, {
+        agent: input.agent as DelegationAgent,
+        reason: input.reason as DelegationReason,
+      });
+      break;
   }
 
   await writeInflight(services, wsRoot, inflight);
@@ -440,6 +541,7 @@ async function handleEvent(
 
   return okResult(
     `Evento "${input.kind}" registrado para ${input.workItem}.${note ? ` (${note})` : ''}`,
+    computeElapsed(inflight.startedAt, nowIso),
   );
 }
 
@@ -529,10 +631,18 @@ async function handleEnd(
     delivered,
     source: inflight.source,
     evidenceLevel,
+    // CHAMBA-026 (G1b) — a diferencia de phases/humanWaits, delegations se
+    // escribe SIEMPRE, incluido count: 0: "cero delegaciones medidas" tiene
+    // que distinguirse de "línea anterior a 1.18.0 sin el campo".
+    delegations: inflight.delegations ?? emptyDelegations(),
     // AC-7: solo si no están vacíos.
     ...(Object.keys(closed.phases).length > 0 ? { phases: closed.phases } : {}),
     ...(closed.humanWaits.count > 0 ? { humanWaits: closed.humanWaits } : {}),
   };
+
+  // G3: elapsed se calcula ANTES de removeInflight — después ya no habría
+  // inflight que leer.
+  const elapsed = computeElapsed(inflight.startedAt, now);
 
   await appendMetric(services, wsRoot, metric);
   await removeInflight(services, wsRoot, input.workItem);
@@ -552,13 +662,20 @@ async function handleEnd(
   return okResult(
     `Métricas cerradas para ${input.workItem}. Ruta final: ${routeFinal}. ` +
       `Entregado: ${delivered ? 'sí' : 'no'} (${evidenceLevel === 'measured' ? 'medido por chamba_task close' : 'declarado por el agente'}).`,
+    elapsed,
   );
 }
 
 // ─── Result helpers ────────────────────────────────────────────────────────────
 
-function okResult(text: string) {
-  return { content: [{ type: 'text' as const, text }] };
+// CHAMBA-026 (G3): `elapsed` opcional — se agrega al texto (para el modelo
+// que ignora `structuredContent`) y al canal estructurado. Ausente cuando no
+// aplica (nunca `0`/`null`).
+function okResult(text: string, elapsed?: ReturnType<typeof computeElapsed>) {
+  return {
+    content: [{ type: 'text' as const, text: elapsed ? `${text}\n${elapsedLine(elapsed)}` : text }],
+    ...(elapsed ? { structuredContent: { elapsed } } : {}),
+  };
 }
 
 function errResult(text: string) {

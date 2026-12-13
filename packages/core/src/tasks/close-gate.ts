@@ -134,7 +134,7 @@ export function evaluateCloseGate(input: CloseGateInput): CloseGateResult {
       )
     ) {
       exemptable.push(
-        'el último verify no corresponde al worktree de esta tarea; corré verify de nuevo desde el worktree correcto.',
+        'el último verify no corresponde al worktree de esta tarea; vuelve a correr verify desde el worktree correcto.',
       );
     }
   }
@@ -145,13 +145,13 @@ export function evaluateCloseGate(input: CloseGateInput): CloseGateResult {
     // via `partial`, same escape hatch rule 4 itself offers).
     if (input.reposTouched.length === 0) {
       exemptable.push(
-        'no puedo determinar qué repo tocó esta tarea; pasá `repos` explícito en open/close o pedí un cierre parcial.',
+        'no puedo determinar qué repo tocó esta tarea; pasa `repos` explícito en open/close o pide un cierre parcial.',
       );
     } else {
       for (const repo of input.reposTouched) {
         if (!input.reposWithVerifyConfigured.includes(repo)) {
           exemptable.push(
-            `el repo «${repo}» no tiene repos.${repo}.verify configurado; configuralo o pedí cierre parcial.`,
+            `el repo «${repo}» no tiene repos.${repo}.verify configurado; configúralo o pide cierre parcial.`,
           );
         }
       }

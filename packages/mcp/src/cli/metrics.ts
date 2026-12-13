@@ -62,7 +62,7 @@ export async function runMetricsCli(argv: string[], deps: MetricsCliDeps): Promi
       exit(1);
       return;
     }
-    const parsed = parseSinceArg(since.value);
+    const parsed = parseSinceArg(since.value, services.clock.now());
     if (!parsed) {
       stderr(`Error: formato inválido para --since "${since.value}". Usa: 30d, 24h, 2w.`);
       exit(1);
