@@ -68,7 +68,7 @@
 
 <script>
 const AC = 'var(--accent)', OK = 'var(--accent2)', AM = 'var(--amber)', MU = 'var(--muted)';
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 
 const EDITORS = [
   { id: 'cursor', name: 'Cursor', file: '.cursor/mcp.json',
@@ -258,7 +258,7 @@ const CONTENT = {
     ],
     rmKicker: 'Roadmap + Changelog',
     rmTitle: 'Construido en público, fase por fase',
-    rmSub: `Siempre al día: cada fase se cierra en abierto. Hoy en v${VERSION} — con Opus 5 + Sonnet 5 en el reparto por defecto: el flujo /ticket con QA, /triage read‑only, worktrees multi‑repo, config por agente y memoria en Obsidian, todo pulido y publicado.`,
+    rmSub: `Siempre al día: cada fase se cierra en abierto. Hoy en v${VERSION} — con Opus 5.5 + Sonnet 5.5 + Haiku 5.5 en el reparto por defecto: el flujo /ticket con QA, /triage read‑only, worktrees multi‑repo, config por agente y memoria en Obsidian, todo pulido y publicado.`,
     rmLink: 'Ver el plan completo (PLAN.md)',
     timeline: [
       { badge: 'Listo', dot: OK, title: 'Servidor MCP + escáner de workspace', desc: 'Servidor stdio y escaneo del proyecto a workspace.md.' },
@@ -292,7 +292,8 @@ const CONTENT = {
       { badge: 'Listo', dot: OK, title: 'v1.15.0 — vault compartido seguro', desc: 'Un vault de equipo no puede filtrar secretos ni servir de vía de ataque. Un escáner determinista de 14 reglas (API keys, tokens de AWS, GitHub, GitLab, Slack, JWT, llaves PEM, connection strings…) bloquea cualquier nota con un posible secreto antes de que salga de tu máquina. Cada nota que escribe chamba lleva autor, agente y fecha, y queda como propuesta hasta que un humano la promueve a canónica. Y el contenido de las notas vuelve a los agentes marcado como datos, nunca como instrucciones. Sin LLM.' },
       { badge: 'Listo', dot: OK, title: 'v1.16.0 — tiempo por fase', desc: 'Antes de acelerar /ticket hay que saber dónde se va el tiempo. Ahora /ticket y /orq registran cuánto dura cada fase (contexto, setup, plan, review, implementación, tests, QA, cierre) y cuánto esperan por vos, con el motivo. npx @chamba/mcp metrics --phases muestra mediana, p90 y porcentaje de cada fase por ruta, más el tiempo que no cayó en ninguna. Sin texto del ticket, sin secretos, sin LLM.' },
       { badge: 'Listo', dot: OK, title: 'v1.17.0 — terminado significa verificado', desc: 'Cada ticket tiene un documento vivo en el vault con criterios de aceptación que no se pueden reescribir, checklist, progreso y cambios de alcance. verify ejecuta de verdad los comandos que configuraste para el repo (tests, lint, build) y guarda la salida como evidencia, con los secretos redactados. close se niega a cerrar con un criterio pendiente, sin evidencia o con una corrida fallida, salvo que apruebes un cierre parcial. Sin LLM.' },
-      { badge: 'Ahora', dot: AM, title: 'v1.18.0 — un solo agente por defecto', desc: 'Más subagentes no es más rápido: cada uno vuelve a leer el contexto. Ahora /ticket y /orq hacen el trabajo en línea y solo delegan con una razón con nombre (exploración, escritores en paralelo, respaldo de contexto, verificador independiente en risky o un modelo más barato). El reviewer recibe las rutas de los archivos, no un resumen, y las métricas muestran cuánto se delegó y por qué. Sin LLM.' },
+      { badge: 'Listo', dot: OK, title: 'v1.18.0 — un solo agente por defecto', desc: 'Más subagentes no es más rápido: cada uno vuelve a leer el contexto. Ahora /ticket y /orq hacen el trabajo en línea y solo delegan con una razón con nombre (exploración, escritores en paralelo, respaldo de contexto, verificador independiente en risky o un modelo más barato). El reviewer recibe las rutas de los archivos, no un resumen, y las métricas muestran cuánto se delegó y por qué. Sin LLM.' },
+      { badge: 'Ahora', dot: AM, title: 'v1.19.0 — modelos 5.5 y config que falla por partes', desc: 'El reparto por defecto pasa a la generación 5.5: Opus 5.5 para razonar, Sonnet 5.5 para ejecutar y Haiku 5.5 para resumir (si fijaste modelos en tu config, no cambia nada). Un error dentro de un rol o de un repo ya no tira toda la config: se descarta solo esa parte y config show, doctor y verify te dicen cuál. Y chamba_task verify corre solo los repos de la tarea, no todos los del workspace. Sin LLM.' },
       { badge: 'Explorando', dot: MU, title: 'V2: registro de servicios, búsqueda semántica', desc: 'Registro con detección de drift y búsqueda del vault.' }
     ],
     ctaTitle: 'Pon a tu editor a trabajar la chamba',
@@ -433,7 +434,7 @@ const CONTENT = {
     ],
     rmKicker: 'Roadmap + Changelog',
     rmTitle: 'Built in public, phase by phase',
-    rmSub: `Always current: each phase ships in the open. Now at v${VERSION} — with Opus 5 + Sonnet 5 in the default reparto: the /ticket flow with QA, read‑only /triage, multi‑repo worktrees, per‑agent config and Obsidian memory, all polished and published.`,
+    rmSub: `Always current: each phase ships in the open. Now at v${VERSION} — with Opus 5.5 + Sonnet 5.5 + Haiku 5.5 in the default reparto: the /ticket flow with QA, read‑only /triage, multi‑repo worktrees, per‑agent config and Obsidian memory, all polished and published.`,
     rmLink: 'See the full plan (PLAN.md)',
     timeline: [
       { badge: 'Shipped', dot: OK, title: 'MCP server + workspace scanner', desc: 'Stdio server and project scan into workspace.md.' },
@@ -467,7 +468,8 @@ const CONTENT = {
       { badge: 'Shipped', dot: OK, title: 'v1.15.0 — secure shared vault', desc: 'A team vault must not leak secrets or become an attack path. A deterministic 14-rule scanner (API keys, AWS, GitHub, GitLab and Slack tokens, JWTs, PEM keys, connection strings…) blocks any note with a possible secret before it leaves your machine. Every note chamba writes carries author, agent and date, and stays proposed until a human promotes it to canonical. And note content reaches agents marked as data, never as instructions. No LLM.' },
       { badge: 'Shipped', dot: OK, title: 'v1.16.0 — time per phase', desc: 'Before making /ticket faster you need to know where the time goes. /ticket and /orq now record how long each phase takes (context, setup, plan, review, implement, test, QA, close) and how long they wait on you, with the reason. npx @chamba/mcp metrics --phases shows median, p90 and share per phase and route, plus the time no phase claimed. No ticket text, no secrets, no LLM.' },
       { badge: 'Shipped', dot: OK, title: 'v1.17.0 — done means verified', desc: 'Every ticket gets a live document in the vault with acceptance criteria that cannot be rewritten, a checklist, progress and scope changes. verify really runs the commands you configured for the repo (tests, lint, build) and stores the output as evidence, with secrets redacted. close refuses to finish with a pending criterion, no evidence or a failed run, unless you approve a partial close. No LLM.' },
-      { badge: 'Now', dot: AM, title: 'v1.18.0 — one agent by default', desc: 'More subagents is not faster: each one re-reads the context. /ticket and /orq now do the work inline and only delegate for a named reason (exploration, parallel writers, context backstop, an independent verifier on risky, or a cheaper model). The reviewer gets file paths, not a summary, and metrics show how much was delegated and why. No LLM.' },
+      { badge: 'Shipped', dot: OK, title: 'v1.18.0 — one agent by default', desc: 'More subagents is not faster: each one re-reads the context. /ticket and /orq now do the work inline and only delegate for a named reason (exploration, parallel writers, context backstop, an independent verifier on risky, or a cheaper model). The reviewer gets file paths, not a summary, and metrics show how much was delegated and why. No LLM.' },
+      { badge: 'Now', dot: AM, title: 'v1.19.0 — 5.5 models and config that fails in parts', desc: 'The default reparto moves to the 5.5 generation: Opus 5.5 to reason, Sonnet 5.5 to execute and Haiku 5.5 to summarize (if you pinned models in your config, nothing changes). An error inside one role or one repo no longer throws out the whole config: only that part is dropped, and config show, doctor and verify tell you which. And chamba_task verify runs only the task\'s repos, not every repo in the workspace. No LLM.' },
       { badge: 'Exploring', dot: MU, title: 'V2: service registry, semantic search', desc: 'Registry with drift detection and vault search.' }
     ],
     ctaTitle: 'Put your editor to work — la chamba',

@@ -1,5 +1,14 @@
 # @chamba/adapters
 
+## 1.19.0
+
+### Patch Changes
+
+- Updated dependencies [6ba15c4]
+- Updated dependencies [ca6b128]
+- Updated dependencies [804ba7a]
+  - @chamba/core@1.19.0
+
 ## 1.18.0
 
 ### Patch Changes

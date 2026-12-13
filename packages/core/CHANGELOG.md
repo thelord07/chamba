@@ -1,5 +1,24 @@
 # @chamba/core
 
+## 1.19.0
+
+### Minor Changes
+
+- 6ba15c4: CHAMBA-030: modelos 5.5 por defecto y config que falla por partes.
+
+  - Defaults y presets pasan a la generación 5.5: `claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5` (nuevo en el catálogo). El effort por rol no cambia. Quien fijó modelos en su config no ve cambios.
+  - Una config con un error dentro de un rol o de un `repos.<repo>` descarta solo esa parte; el resto del archivo (otros roles, `repos`, `worktrees`, `vault`) se aplica. JSON roto, `version` inválido o una clave desconocida de nivel superior siguen invalidando el archivo entero.
+  - `config show` marca la capa como `partial` y lista lo descartado; `doctor`, `chamba_get_agent_config`, `chamba_task verify` y el close gate nombran la config con errores en vez de quedarse en «no tiene verify configurado».
+
+### Patch Changes
+
+- ca6b128: CHAMBA-031: `config set` funciona sobre una config `partial`, y Haiku 4.5 sin niveles de effort.
+
+  - `config set`, `config preset` y `config worktrees init` leen el archivo por partes: solo cambian la parte que tocan (si no queda válida, no escriben nada), conservan tal cual las partes rotas que no tocan y avisan si el archivo sigue con errores o si quedó válido. JSON roto o `version` inválido siguen fallando.
+  - `claude-haiku-4-5` ya no declara niveles de effort: los subagentes generados para un rol en Haiku 4.5 omiten `effort:`, `config models` lo muestra como `no-effort` y el hint dice que el effort es orientativo.
+
+- 804ba7a: CHAMBA-032: `chamba_task verify` sin `repos` corre solo los repos de la tarea (`repos` de `open` → nombre del repo del worktree) en vez de todos los del workspace; si no puede determinarlos, devuelve un error que pide `repos` y no corre nada. Cada corrida registra sus repos y de dónde salió la lista (`explicit` | `task` | `worktree`). El revisor de planes cuenta cada `###` bajo `## Subtasks` como una subtarea (sin contar doble sus viñetas) y, en general, una sección incluye sus subsecciones más profundas (Risks, Open questions, QA, Acceptance criteria).
+
 ## 1.18.0
 
 ### Minor Changes
