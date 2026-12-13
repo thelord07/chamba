@@ -31,6 +31,7 @@ import {
   normalizeWorkItemId,
   reposWithVerifyConfigured,
   type TaskDoc,
+  type VerifyReposSource,
   type VerifyRun,
   type VerifyRunCommandResult,
   WORK_ITEM_REGEX,
@@ -63,7 +64,7 @@ import {
   validateTaskNotePath,
   writeTaskDoc,
 } from '../tasks/task-store.js';
-import { renderOutcomeEvidence, runVerify } from '../tasks/verify-runner.js';
+import { NO_REPOS_ERROR, renderOutcomeEvidence, runVerify } from '../tasks/verify-runner.js';
 import { secretWriteGate } from '../write-gate.js';
 
 const TOOL_NAME = 'chamba_task';
@@ -425,17 +426,35 @@ async function deriveReposTouched(
   explicitRepos: string[] | undefined,
   wsRoot: string,
 ): Promise<string[]> {
-  const given = explicitRepos ?? doc.repos ?? [];
-  if (given.length > 0) return given;
-  if (!doc.worktreePath) return [];
+  return (await deriveReposWithSource(services, doc, explicitRepos, wsRoot)).repos;
+}
+
+/**
+ * CHAMBA-032: same derivation as `deriveReposTouched`, plus WHERE the list
+ * came from (stamped into verify's evidence). `fallbackWorktreePath` covers
+ * a document that isn't bound to a worktree yet (or no document at all):
+ * the worktree verify is about to run on.
+ */
+async function deriveReposWithSource(
+  services: Services,
+  doc: Pick<TaskDoc, 'repos' | 'worktreePath'> | undefined,
+  explicitRepos: string[] | undefined,
+  wsRoot: string,
+  fallbackWorktreePath?: string,
+): Promise<{ repos: string[]; source?: VerifyReposSource }> {
+  if (explicitRepos && explicitRepos.length > 0)
+    return { repos: explicitRepos, source: 'explicit' };
+  if (doc?.repos && doc.repos.length > 0) return { repos: doc.repos, source: 'task' };
+  const worktreePath = doc?.worktreePath ?? fallbackWorktreePath;
+  if (!worktreePath) return { repos: [] };
   try {
     const style = detectStyle(services.platform);
-    const basename = localBasename(doc.worktreePath, style);
+    const basename = localBasename(worktreePath, style);
     const known = await detectGitRepos(services.fs, wsRoot);
     const match = known.find((r) => caseFoldLocal(r, style) === caseFoldLocal(basename, style));
-    return match ? [match] : [];
+    return match ? { repos: [match], source: 'worktree' } : { repos: [] };
   } catch {
-    return [];
+    return { repos: [] };
   }
 }
 
@@ -861,10 +880,17 @@ async function handleVerify(
     }
   }
 
+  // CHAMBA-032: only the repos this task touched (explicit → task → worktree),
+  // never every repo of the workspace; nothing to go on → error, nothing runs.
+  const wsRoot = await resolveWsRoot(services);
+  const derived = await deriveReposWithSource(services, doc, input.repos, wsRoot, realWorktreePath);
+  if (derived.repos.length === 0 || !derived.source) return errResult(NO_REPOS_ERROR);
+
   const result = await runVerify({
     services,
     worktreePath: input.worktreePath,
-    repos: input.repos,
+    repos: derived.repos,
+    reposSource: derived.source,
     date,
   });
   if (!result.ok) return errResult(result.error);

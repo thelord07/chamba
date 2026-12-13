@@ -94,6 +94,9 @@ parsing), with a timeout and tree-kill, a 200-line/256 KiB evidence tail, and a 
 environment allowlist (`cmd.env`/`inheritEnv: true` opt out per command). A repo without
 `verify` configured still closes, but its evidence is marked **reported by the agent**;
 `risky` tickets must have `verify` configured for every touched repo or close `partial`.
+Without an explicit `repos`, `verify` runs only the task's repos (`open`'s `repos`, else
+the worktree's repo name) and errors instead of running every repo when it can't tell;
+each run records its repos and their source (`explicit` / `task` / `worktree`).
 
 `action='close'` evaluates a 6-rule gate (pending AC with no reason, "passing" AC with no
 evidence, a failing/timed-out verify run, a `risky` repo missing `verify`, an AC in

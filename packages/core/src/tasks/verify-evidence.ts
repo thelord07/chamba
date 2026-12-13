@@ -129,9 +129,13 @@ function defensiveFence(text: string): string {
 export function renderVerifySummaryBlock(run: VerifyRun): string {
   const headPart =
     run.head !== undefined ? ` sobre \`${run.head}\` (${run.dirty ? 'sucio' : 'limpio'})` : '';
+  const reposLine =
+    run.repos && run.repos.length > 0
+      ? `\n- repos: ${run.repos.join(', ')}${run.reposSource ? ` (fuente: ${run.reposSource})` : ''}`
+      : '';
 
   if (run.level === 'reported-by-agent') {
-    return `verify: sin comando configurado${headPart} — nivel más débil: reportado por el agente.`;
+    return `verify: sin comando configurado${headPart} — nivel más débil: reportado por el agente.${reposLine}`;
   }
 
   const failed = run.commands.filter((c) => c.exitCode !== 0 || c.timedOut);
@@ -141,5 +145,5 @@ export function renderVerifySummaryBlock(run: VerifyRun): string {
   for (const f of failed) {
     lines.push(`- ${f.name}: exit ${f.exitCode}${f.timedOut ? ' (timeout)' : ''}`);
   }
-  return lines.join('\n');
+  return lines.join('\n') + reposLine;
 }

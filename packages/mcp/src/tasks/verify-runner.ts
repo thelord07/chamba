@@ -27,6 +27,7 @@ import {
   resolveVerifyCommands,
   tailRing,
   type VerifyCommandConfig,
+  type VerifyReposSource,
   type VerifyRun,
   type VerifyRunCommandResult,
   WORKSPACE_DIR,
@@ -37,6 +38,10 @@ import { secretWriteGate } from '../write-gate.js';
 import { readReposLayers } from './config-layers.js';
 
 const CONFIG_FILE = `${WORKSPACE_DIR}/config.json`;
+
+/** CHAMBA-032: same hint as the close gate when no touched repo can be determined. */
+export const NO_REPOS_ERROR =
+  'no puedo determinar qué repo tocó esta tarea, así que verify no corre nada; pasa `repos` explícito en verify (o en open).';
 
 /** NN2: fixtures emit on a single stream (stdout) to avoid flaky interleaving. */
 const CAPTURE = { tailLines: 200, maxBytes: 256 * 1024 };
@@ -119,8 +124,14 @@ export type RunVerifyResult =
 export interface RunVerifyInput {
   services: Services;
   worktreePath: string;
-  /** Optional filter over the workspace's repo map (N11) — never introduces a new repo. */
-  repos?: string[];
+  /**
+   * Repos to run, filtered against the workspace's repo map (N11) — never
+   * introduces a new repo. CHAMBA-032: required and non-empty; the caller
+   * derives it (explicit → task → worktree) and there is no "all repos" fallback.
+   */
+  repos: string[];
+  /** CHAMBA-032: where `repos` came from, stamped into the run's evidence. */
+  reposSource: VerifyReposSource;
   date: string;
 }
 
@@ -211,20 +222,22 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
   const { layers, problems: configProblems } = await readReposLayers(services, wsRoot);
 
   // N11: repos come from the workspace map; `repos` only FILTERS it.
-  const allRepos = await detectGitRepos(services.fs, wsRoot);
-  let reposToRun = allRepos;
-  if (input.repos && input.repos.length > 0) {
-    const unknown = input.repos.filter((r) => !allRepos.includes(r));
-    if (unknown.length > 0) {
-      return {
-        ok: false,
-        error: `repo(s) desconocido(s) en el mapa del workspace: ${unknown.join(', ')}. Repos válidos: ${
-          allRepos.join(', ') || '(ninguno detectado)'
-        }.`,
-      };
-    }
-    reposToRun = input.repos;
+  // CHAMBA-032: no implicit "every repo" — the caller must say which ones.
+  if (input.repos.length === 0) {
+    return { ok: false, error: NO_REPOS_ERROR };
   }
+  const allRepos = await detectGitRepos(services.fs, wsRoot);
+  const unknown = input.repos.filter((r) => !allRepos.includes(r));
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      error: `repo(s) desconocido(s) en el mapa del workspace: ${unknown.join(', ')}. Repos válidos: ${
+        allRepos.join(', ') || '(ninguno detectado)'
+      }.`,
+    };
+  }
+  const reposToRun = input.repos;
+  const reposStamp = { repos: [...reposToRun], reposSource: input.reposSource };
 
   const plan: Array<{ repo: string; cmd: VerifyCommandConfig }> = [];
   for (const repo of reposToRun) {
@@ -255,6 +268,7 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
       date,
       commands: [],
       level: 'reported-by-agent',
+      ...reposStamp,
       ...(head !== undefined ? { head } : {}),
       ...(dirty !== undefined ? { dirty } : {}),
     };
@@ -388,6 +402,7 @@ export async function runVerify(input: RunVerifyInput): Promise<RunVerifyResult>
     date,
     commands: commandResults,
     level: 'executed',
+    ...reposStamp,
     ...(head !== undefined ? { head } : {}),
     ...(dirty !== undefined ? { dirty } : {}),
   };
