@@ -83,23 +83,24 @@ fast/cheap ones.** These ship pre-configured — you only change what you want.
 
 | Role | Default model | Effort | Why |
 |---|---|---|---|
-| **orchestrator** | `claude-opus-5` | high | The brain: decomposes, plans, decides. Near-Fable quality at Opus price. |
-| **planner** | `claude-opus-5` | high | Planning delegated; Opus 5 at `high` — the token-savings sweet spot (bump to `quality` for `max`). |
-| **reviewer** | `claude-opus-5` | high | Critical audit; deep reasoning on the strongest Opus. |
-| **implementer** | `claude-sonnet-5` | medium | Executes clear specs; faster + cheaper (intro $2/$10) and stronger than 4.6. |
-| **tester** | `claude-sonnet-5` | medium | Tests over already-implemented code; same profile. |
-| **qa** | `claude-opus-5` | high | Acceptance QA: reasons about criteria and drives the running app. |
-| **summarizer** | `claude-haiku-4-5` | low | Summaries are mechanical; a fast, cheap model is perfect. |
-| **researcher** | `claude-opus-5` | high | Research + synthesis (also the `/triage` diagnostician). |
+| **orchestrator** | `claude-opus-5-5` | high | The brain: decomposes, plans, decides. |
+| **planner** | `claude-opus-5-5` | high | Planning delegated; Opus 5.5 at `high` — the token-savings sweet spot (bump to `quality` for `max`). |
+| **reviewer** | `claude-opus-5-5` | high | Critical audit; deep reasoning on the strongest Opus. |
+| **implementer** | `claude-sonnet-5-5` | medium | Executes clear specs; faster and cheaper than Opus. |
+| **tester** | `claude-sonnet-5-5` | medium | Tests over already-implemented code; same profile. |
+| **qa** | `claude-opus-5-5` | high | Acceptance QA: reasons about criteria and drives the running app. |
+| **summarizer** | `claude-haiku-5-5` | low | Summaries are mechanical; a fast, cheap model is perfect. |
+| **researcher** | `claude-opus-5-5` | high | Research + synthesis (also the `/triage` diagnostician). |
 
-Since **Opus 5** matches Fable 5's quality at half the API price (and the same price as
-Opus 4.8), it's the default for every reasoning role. **Sonnet 5** handles execution — at
-intro pricing it's cheaper *and* stronger than Sonnet 4.6. The old Opus 4.8/4.7 and Sonnet
-4.6 stay in the catalog if you want to pin them.
+The defaults use the **5.5 generation**: **Opus 5.5** for every reasoning role, **Sonnet 5.5**
+for execution and **Haiku 5.5** (`claude-haiku-5-5`, the first Haiku with effort levels;
+$0.10/$0.50 per 1M up to 100k-token prompts, $0.50/$2.50 above) for summaries. Opus 5,
+Sonnet 5 and Haiku 4.5 (previous generation) and the older Opus 4.8/4.7 and Sonnet 4.6 stay
+in the catalog if you want to pin them. A model you pinned keeps winning: the defaults only
+fill the fields your config leaves empty.
 
 **Claude Fable 5** (`claude-fable-5`) is in the catalog as an **opt-in premium** model —
-assign it to a role by hand; it's never a default (Opus 5 matches it for most work at half
-the API price). chamba surfaces its caveats (wizard, config hint, subagent frontmatter):
+assign it to a role by hand; it's never a default. chamba surfaces its caveats (wizard, config hint, subagent frontmatter):
 API pay-as-you-go is **~2× Opus 5** and it **requires 30-day data retention** (zero-retention
 orgs get a 400 on every request). On the **Claude Max plan** it's **included** — it counts
 toward your weekly limit (up to 50% of it on Fable 5) and needs **Claude Code ≥ 2.1.170**.
@@ -127,12 +128,25 @@ role. Cancelling (Ctrl+C) installs the defaults anyway.
 ```bash
 npx @chamba/claude-extras config show                  # resolved config + where each value comes from
 npx @chamba/claude-extras config models                # list available models
-npx @chamba/claude-extras config set tester claude-haiku-4-5 --effort low
+npx @chamba/claude-extras config set tester claude-haiku-5-5 --effort low
 npx @chamba/claude-extras config apply                 # regenerate ~/.claude/agents from the config
 npx @chamba/claude-extras config wizard                # re-run the wizard
 npx @chamba/claude-extras config reset --yes           # back to defaults
 npx @chamba/claude-extras config edit                  # open ~/.chamba/config.json in $EDITOR
 ```
+
+A mistake inside one role or repo only drops that part of the file. `config show` tells you:
+
+```text
+source: default [applied]
+source: global [partial] (/Users/you/.chamba/config.json)
+  dropped overrides.implementer: model: unknown model 'claude-sonnet-4-8'; run the config 'models' command to list valid model ids
+source: project [missing] (/path/to/project/.chamba/config.json)
+```
+
+The other roles, `repos.<repo>.verify`, `worktrees` and `vault` in that file still apply. Only
+broken JSON, a wrong `version` or an unknown top-level key make a file `invalid` (ignored as
+a whole).
 
 ### Override per project
 

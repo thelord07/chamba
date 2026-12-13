@@ -191,6 +191,30 @@ describe('evaluateCloseGate — rule 4 (O2): risky sin verify configurado', () =
     expect(result.missing[0]).toMatch(/repos\.chamba\.verify/);
   });
 
+  it('names the config layer with errors next to the missing verify (CHAMBA-030)', () => {
+    const result = evaluateCloseGate(
+      baseInput({
+        route: 'risky',
+        reposTouched: ['chamba'],
+        reposWithVerifyConfigured: [],
+        configProblems: [
+          'la config global (/h/.chamba/config.json) tiene errores: repos.chamba: verify.0.command: …',
+        ],
+      }),
+    );
+    if (result.ok) throw new Error('expected blocked');
+    expect(result.missing[0]).toMatch(/repos\.chamba\.verify/);
+    expect(result.missing[0]).toContain('la config global (/h/.chamba/config.json) tiene errores');
+  });
+
+  it('keeps the plain message when no layer has errors', () => {
+    const result = evaluateCloseGate(
+      baseInput({ route: 'risky', reposTouched: ['chamba'], reposWithVerifyConfigured: [] }),
+    );
+    if (result.ok) throw new Error('expected blocked');
+    expect(result.missing[0]).not.toContain('tiene errores');
+  });
+
   it('does not block in substantial/small', () => {
     const result = evaluateCloseGate(
       baseInput({

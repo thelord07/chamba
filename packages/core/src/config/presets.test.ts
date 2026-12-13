@@ -28,6 +28,16 @@ describe('presets', () => {
     expect(isPresetName('turbo')).toBe(false);
   });
 
+  it('every preset uses only 5.5-generation Anthropic models (CHAMBA-030)', () => {
+    for (const name of PRESET_NAMES) {
+      for (const role of AGENT_ROLES) {
+        expect(PRESETS[name][role].model, `${name}.${role}`).toMatch(
+          /^claude-(opus|sonnet|haiku)-5-5$/,
+        );
+      }
+    }
+  });
+
   it('presets are distinct: quality uses opus, budget/fast lean cheap and low', () => {
     expect(PRESETS.quality.planner.model).toContain('opus');
     expect(PRESETS.budget.implementer.model).toContain('haiku');

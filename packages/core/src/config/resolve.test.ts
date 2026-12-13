@@ -8,7 +8,7 @@ const resolved = DEFAULT_CONFIG.defaults as ResolvedConfig;
 describe('resolveRole', () => {
   it('returns the config for a role', () => {
     expect(resolveRole(resolved, 'planner').effort).toBe('high');
-    expect(resolveRole(resolved, 'planner').model).toBe('claude-opus-5');
+    expect(resolveRole(resolved, 'planner').model).toBe('claude-opus-5-5');
   });
 });
 

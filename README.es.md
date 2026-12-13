@@ -402,12 +402,17 @@ estable que no se cae por un spawn con suerte. Después: `/orq agrega un endpoin
 
 **Config por agente.** El primer install corre un wizard para elegir modelo + esfuerzo
 por rol (orchestrator, planner, reviewer, implementer, tester, qa, summarizer, researcher),
-con defaults eficientes pre-configurados y tuneados para ahorrar tokens: **Opus 5** para los
-roles de razonamiento (calidad de Fable 5 a mitad del precio de API, mismo precio que Opus 4.8)
-y **Sonnet 5** para ejecución (intro $2/$10 hasta ago-2026). **Fable 5** queda opt-in — y viene
+con defaults eficientes pre-configurados y tuneados para ahorrar tokens: **Opus 5.5** para los
+roles de razonamiento, **Sonnet 5.5** para ejecución y **Haiku 5.5** para resúmenes. Un modelo
+que fijaste en tu config sigue mandando; los defaults solo llenan lo que dejaste vacío.
+**Fable 5** queda opt-in — y viene
 incluido en el plan Claude Max (hasta 50% del límite semanal, Claude Code ≥ 2.1.170). Reconfigurás
 con `npx @chamba/claude-extras config <show|set|wizard|…>`, o cambiás todo el dial de
-costo/calidad de una con `config preset <budget|balanced|quality|fast>`.
+costo/calidad de una con `config preset <budget|balanced|quality|fast>`. Un error en un rol
+(por ejemplo, un modelo que no existe) solo descarta ese rol: `config show` marca el archivo
+como `partial` y lista lo descartado, y el resto del archivo —los otros roles,
+`repos.<repo>.verify`, `worktrees`, `vault`— se sigue aplicando. `doctor`, `chamba_task verify`
+y el close gate nombran el archivo con errores.
 chamba sigue sin llamar a ningún modelo: esto solo le dice al modelo de tu editor cómo
 delegar. Otros editores leen la misma config vía `chamba_get_agent_config`. Ver el
 [README de claude-extras](./packages/claude-extras/README.md#configuration-per-agent-model--effort).

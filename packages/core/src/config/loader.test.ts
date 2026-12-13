@@ -14,7 +14,7 @@ describe('loadConfig', () => {
 
   it('returns compiled defaults when no files exist', async () => {
     const { config, sources } = await loadConfig(fs, { globalPath: GLOBAL, projectPath: PROJECT });
-    expect(config.orchestrator.model).toBe('claude-opus-5');
+    expect(config.orchestrator.model).toBe('claude-opus-5-5');
     expect(sources.find((s) => s.kind === 'global')?.status).toBe('missing');
   });
 
@@ -49,19 +49,84 @@ describe('loadConfig', () => {
   it('degrades to defaults and warns on corrupt JSON', async () => {
     await fs.writeFile(GLOBAL, 'NOT JSON');
     const { config, sources } = await loadConfig(fs, { globalPath: GLOBAL });
-    expect(config.orchestrator.model).toBe('claude-opus-5');
+    expect(config.orchestrator.model).toBe('claude-opus-5-5');
     const global = sources.find((s) => s.kind === 'global');
     expect(global?.status).toBe('invalid');
     expect(global?.error).toContain('invalid JSON');
   });
 
-  it('degrades to defaults and warns on schema-invalid config', async () => {
+  it('drops only the broken role and applies the rest of the layer (CHAMBA-030)', async () => {
     await fs.writeFile(
       GLOBAL,
-      JSON.stringify({ version: 1, overrides: { tester: { model: 'bogus' } } }),
+      JSON.stringify({
+        version: 1,
+        overrides: {
+          planner: { model: 'claude-sonnet-5-5', effort: 'medium' },
+          implementer: { model: 'claude-sonnet-4-8', effort: 'low' },
+        },
+      }),
     );
-    const { config, sources } = await loadConfig(fs, { globalPath: GLOBAL });
-    expect(config.tester.model).toBe('claude-sonnet-5');
-    expect(sources.find((s) => s.kind === 'global')?.status).toBe('invalid');
+    await fs.writeFile(
+      PROJECT,
+      JSON.stringify({
+        version: 1,
+        overrides: { tester: { model: 'claude-opus-4-8' }, implementer: { effort: 'turbo' } },
+      }),
+    );
+    const { config, sources } = await loadConfig(fs, { globalPath: GLOBAL, projectPath: PROJECT });
+    // The broken role keeps the previous layer's value (here: the compiled default)…
+    expect(config.implementer).toEqual({
+      model: 'claude-sonnet-5-5',
+      effort: 'medium',
+      reasoning_priority: 'balanced',
+    });
+    // …while the valid roles of the same layers apply.
+    expect(config.planner.model).toBe('claude-sonnet-5-5');
+    expect(config.planner.effort).toBe('medium');
+    expect(config.tester.model).toBe('claude-opus-4-8');
+
+    const global = sources.find((s) => s.kind === 'global');
+    expect(global?.status).toBe('partial');
+    expect(global?.dropped).toHaveLength(1);
+    expect(global?.dropped?.[0]?.path).toBe('overrides.implementer');
+    expect(global?.dropped?.[0]?.message).toContain("unknown model 'claude-sonnet-4-8'");
+    const project = sources.find((s) => s.kind === 'project');
+    expect(project?.status).toBe('partial');
+    expect(project?.dropped?.[0]?.path).toBe('overrides.implementer');
+    expect(project?.dropped?.[0]?.message).toContain('effort');
+  });
+
+  it('keeps a whole layer invalid on a bad version or an unknown top-level key', async () => {
+    await fs.writeFile(
+      GLOBAL,
+      JSON.stringify({ version: 2, overrides: { tester: { model: 'claude-opus-4-8' } } }),
+    );
+    await fs.writeFile(
+      PROJECT,
+      JSON.stringify({
+        version: 1,
+        overides: {},
+        overrides: { tester: { model: 'claude-opus-4-8' } },
+      }),
+    );
+    const { config, sources } = await loadConfig(fs, { globalPath: GLOBAL, projectPath: PROJECT });
+    expect(config.tester.model).toBe('claude-sonnet-5-5');
+    const global = sources.find((s) => s.kind === 'global');
+    expect(global?.status).toBe('invalid');
+    expect(global?.error).toContain('version');
+    const project = sources.find((s) => s.kind === 'project');
+    expect(project?.status).toBe('invalid');
+    expect(project?.error).toContain('overides');
+  });
+
+  it('applies a fully valid layer as applied, with no dropped list', async () => {
+    await fs.writeFile(
+      GLOBAL,
+      JSON.stringify({ version: 1, overrides: { tester: { model: 'claude-opus-4-8' } } }),
+    );
+    const { sources } = await loadConfig(fs, { globalPath: GLOBAL });
+    const global = sources.find((s) => s.kind === 'global');
+    expect(global?.status).toBe('applied');
+    expect(global?.dropped).toBeUndefined();
   });
 });

@@ -57,7 +57,7 @@ describe('chamba_get_agent_config', () => {
     );
     expect(planner).toMatchObject({
       role: 'planner',
-      model: 'claude-opus-5',
+      model: 'claude-opus-5-5',
       effort: 'high',
       reasoning_priority: 'thoroughness',
       provider: 'anthropic',
@@ -68,7 +68,7 @@ describe('chamba_get_agent_config', () => {
     const summarizer = structured(
       await client.callTool({ name: 'chamba_get_agent_config', arguments: { role: 'summarizer' } }),
     );
-    expect(summarizer).toMatchObject({ model: 'claude-haiku-4-5', effort: 'low' });
+    expect(summarizer).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' });
 
     await server.close();
   });
@@ -127,8 +127,40 @@ describe('chamba_get_agent_config', () => {
       arguments: { role: 'orchestrator' },
     });
     const s = structured(result);
-    expect(s.model).toBe('claude-opus-5');
+    expect(s.model).toBe('claude-opus-5-5');
     expect(s.warning).toContain('Ignored invalid config');
+
+    await server.close();
+  });
+
+  it('applies the valid roles of a partial config and names the dropped one (CHAMBA-030)', async () => {
+    const svc = makeServices({
+      '/home/test/.chamba/config.json': JSON.stringify({
+        version: 1,
+        overrides: {
+          planner: { model: 'claude-sonnet-5-5' },
+          implementer: { model: 'claude-sonnet-4-8' },
+        },
+      }),
+    });
+    const { client, server } = await connect(svc);
+
+    const planner = structured(
+      await client.callTool({ name: 'chamba_get_agent_config', arguments: { role: 'planner' } }),
+    );
+    expect(planner.model).toBe('claude-sonnet-5-5');
+    expect(planner.warning).toContain('Partial config at /home/test/.chamba/config.json');
+    expect(planner.warning).toContain(
+      "overrides.implementer: model: unknown model 'claude-sonnet-4-8'",
+    );
+
+    const impl = structured(
+      await client.callTool({
+        name: 'chamba_get_agent_config',
+        arguments: { role: 'implementer' },
+      }),
+    );
+    expect(impl.model).toBe('claude-sonnet-5-5'); // compiled default, not the typo
 
     await server.close();
   });

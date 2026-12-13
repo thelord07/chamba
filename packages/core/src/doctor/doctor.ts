@@ -1,4 +1,4 @@
-import { loadConfig } from '../config/loader.js';
+import { formatConfigDrops, loadConfig } from '../config/loader.js';
 import { countProposed, staleProposed } from '../obsidian/knowledge/knowledge-graph.js';
 import { VaultReindexer } from '../obsidian/knowledge/reindexer.js';
 import { loadGraphNotes } from '../obsidian/knowledge/vault-notes.js';
@@ -250,13 +250,26 @@ async function checkConfig(input: DoctorInput): Promise<DoctorCheck> {
   const projectPath = joinPath(input.cwd, CONFIG_FILE);
   const { sources } = await loadConfig(input.fs, { globalPath, projectPath });
 
-  const invalid = sources.find((s) => s.status === 'invalid');
-  if (invalid) {
+  // CHAMBA-030: `invalid` skips the whole file; `partial` applies it except
+  // the parts it lists. Both are reported, one entry per layer.
+  const problems = sources.flatMap((s) => {
+    if (s.status === 'invalid') return [`invalid config at ${s.path}: ${s.error}`];
+    if (s.status === 'partial') {
+      return [
+        `partial config at ${s.path}: dropped ${formatConfigDrops(s.dropped ?? []).join('; ')}`,
+      ];
+    }
+    return [];
+  });
+  if (problems.length > 0) {
+    const anyInvalid = sources.some((s) => s.status === 'invalid');
     return {
       ...base,
       status: 'warn',
-      detail: `invalid config at ${invalid.path}: ${invalid.error}`,
-      hint: 'Fix or delete the file — chamba is falling back to built-in defaults.',
+      detail: problems.join(' | '),
+      hint: anyInvalid
+        ? 'Fix or delete the invalid file — chamba ignores it as a whole; partial files apply except the dropped parts.'
+        : 'Fix the dropped parts — the rest of the file still applies.',
     };
   }
   const applied = sources.filter((s) => s.status === 'applied').map((s) => s.kind);

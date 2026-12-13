@@ -13,8 +13,12 @@ import type { Effort } from '../config/roles.js';
 // accepts `xhigh`, and whether `gemini-3.1-pro-preview` is still the current flagship Pro id.
 //
 // Added at 1.11.0: Opus 5.5 (`claude-opus-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`) and Fable 5.1
-// (`claude-fable-5-1`), so configs that name them validate. Pricing not verified here —
-// no numbers are stated for them. The defaults still point at Opus 5 / Sonnet 5.
+// (`claude-fable-5-1`), so configs that name them validate.
+//
+// 1.19.0 (CHAMBA-030): the defaults move to the 5.5 generation — Opus 5.5, Sonnet 5.5 and
+// Haiku 5.5 (`claude-haiku-5-5`, released 2026-10-07; $0.10/$0.50 per 1M up to 100k-token
+// prompts, $0.50/$2.50 above; the first Haiku with effort levels). Opus 5, Sonnet 5 and
+// Haiku 4.5 stay as the previous generation. Pricing for Opus/Sonnet 5.5 not verified here.
 
 export type ModelProvider = 'anthropic' | 'openai' | 'google' | 'ollama';
 
@@ -85,20 +89,21 @@ const NO_EFFORT: Record<Effort, string | null> = {
 
 export const MODEL_CATALOG: readonly ModelInfo[] = [
   {
-    id: 'claude-opus-5',
+    id: 'claude-opus-5-5',
     provider: 'anthropic',
-    label: 'Claude Opus 5',
+    label: 'Claude Opus 5.5',
     description:
-      'Flagship agentic coding + reasoning. Near Fable 5 quality at half its price; ' +
-      'same price as Opus 4.8. The recommended default for the reasoning roles.',
+      'Flagship agentic coding + reasoning. The recommended default for the reasoning roles.',
     supports_thinking: true,
     effortMap: ANTHROPIC_EFFORT,
   },
   {
-    id: 'claude-opus-5-5',
+    id: 'claude-opus-5',
     provider: 'anthropic',
-    label: 'Claude Opus 5.5',
-    description: 'Newer Opus generation for agentic coding and reasoning. Opt-in; not a default.',
+    label: 'Claude Opus 5',
+    description:
+      'Previous-gen flagship reasoning (near Fable 5 quality at half its price). ' +
+      'Superseded by Opus 5.5.',
     supports_thinking: true,
     effortMap: ANTHROPIC_EFFORT,
   },
@@ -151,9 +156,7 @@ export const MODEL_CATALOG: readonly ModelInfo[] = [
     id: 'claude-sonnet-5',
     provider: 'anthropic',
     label: 'Claude Sonnet 5',
-    description:
-      'Best speed/intelligence balance — ideal for implementation. Intro pricing ' +
-      '$2/$10 per 1M through 2026-08-31, then $3/$15.',
+    description: 'Previous-gen Sonnet ($3/$15 per 1M). Superseded by Sonnet 5.5.',
     supports_thinking: true,
     effortMap: ANTHROPIC_EFFORT,
   },
@@ -161,7 +164,8 @@ export const MODEL_CATALOG: readonly ModelInfo[] = [
     id: 'claude-sonnet-5-5',
     provider: 'anthropic',
     label: 'Claude Sonnet 5.5',
-    description: 'Newer Sonnet generation — speed/intelligence balance for implementation.',
+    description:
+      'Best speed/intelligence balance — the recommended default for implementation and tests.',
     supports_thinking: true,
     effortMap: ANTHROPIC_EFFORT,
   },
@@ -174,10 +178,20 @@ export const MODEL_CATALOG: readonly ModelInfo[] = [
     effortMap: ANTHROPIC_EFFORT,
   },
   {
+    id: 'claude-haiku-5-5',
+    provider: 'anthropic',
+    label: 'Claude Haiku 5.5',
+    description:
+      'Cheapest and fastest; the first Haiku with effort levels. Perfect for mechanical ' +
+      'work like summaries. $0.10/$0.50 per 1M up to 100k-token prompts, $0.50/$2.50 above.',
+    supports_thinking: true,
+    effortMap: ANTHROPIC_EFFORT,
+  },
+  {
     id: 'claude-haiku-4-5',
     provider: 'anthropic',
     label: 'Claude Haiku 4.5',
-    description: 'Cheapest and fastest. Perfect for mechanical work like summaries.',
+    description: 'Previous-gen Haiku. Superseded by Haiku 5.5.',
     supports_thinking: true,
     effortMap: ANTHROPIC_EFFORT,
   },

@@ -14,15 +14,15 @@ export type PresetName = 'budget' | 'balanced' | 'quality' | 'fast';
 export const PRESET_NAMES: readonly PresetName[] = ['budget', 'balanced', 'quality', 'fast'];
 
 export const PRESET_DESCRIPTIONS: Record<PresetName, string> = {
-  budget: 'Lowest cost — Sonnet 5 for reasoning, Haiku for execution.',
-  balanced: 'Mid-range — Sonnet 5 across the board, more effort on the reasoning roles.',
-  quality: 'Maximum reasoning — Opus 5 for the brain, Sonnet 5 for execution, planner at max.',
+  budget: 'Lowest cost — Sonnet 5.5 for reasoning, Haiku 5.5 for execution.',
+  balanced: 'Mid-range — Sonnet 5.5 across the board, more effort on the reasoning roles.',
+  quality: 'Maximum reasoning — Opus 5.5 for the brain, Sonnet 5.5 for execution, planner at max.',
   fast: 'Lowest latency — fast models, low effort, speed-first on every role.',
 };
 
-const OPUS = 'claude-opus-5';
-const SONNET = 'claude-sonnet-5';
-const HAIKU = 'claude-haiku-4-5';
+const OPUS = 'claude-opus-5-5';
+const SONNET = 'claude-sonnet-5-5';
+const HAIKU = 'claude-haiku-5-5';
 
 /** Full role→config map for each preset. Every preset covers all `AGENT_ROLES`. */
 export const PRESETS: Record<PresetName, Record<AgentRole, AgentConfig>> = {

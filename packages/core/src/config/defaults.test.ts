@@ -25,11 +25,37 @@ describe('DEFAULT_CONFIG', () => {
 
   it('uses the documented reparto for the brain and the cheap roles', () => {
     expect(DEFAULT_CONFIG.defaults.planner).toEqual({
-      model: 'claude-opus-5',
+      model: 'claude-opus-5-5',
       effort: 'high',
       reasoning_priority: 'thoroughness',
     });
-    expect(DEFAULT_CONFIG.defaults.implementer.model).toBe('claude-sonnet-5');
-    expect(DEFAULT_CONFIG.defaults.summarizer.model).toBe('claude-haiku-4-5');
+    expect(DEFAULT_CONFIG.defaults.implementer.model).toBe('claude-sonnet-5-5');
+    expect(DEFAULT_CONFIG.defaults.summarizer).toEqual({
+      model: 'claude-haiku-5-5',
+      effort: 'low',
+      reasoning_priority: 'speed',
+    });
+  });
+
+  it('every default model is from the 5.5 generation (CHAMBA-030)', () => {
+    for (const role of AGENT_ROLES) {
+      expect(DEFAULT_CONFIG.defaults[role].model, role).toMatch(/^claude-(opus|sonnet|haiku)-5-5$/);
+    }
+  });
+
+  it('keeps the per-role effort levels unchanged by the 5.5 move (CHAMBA-030 A3)', () => {
+    const efforts = Object.fromEntries(
+      AGENT_ROLES.map((role) => [role, DEFAULT_CONFIG.defaults[role].effort]),
+    );
+    expect(efforts).toEqual({
+      orchestrator: 'high',
+      planner: 'high',
+      reviewer: 'high',
+      implementer: 'medium',
+      tester: 'medium',
+      qa: 'high',
+      summarizer: 'low',
+      researcher: 'high',
+    });
   });
 });

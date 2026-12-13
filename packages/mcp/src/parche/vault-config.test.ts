@@ -59,6 +59,19 @@ describe('resolveSyncEvidenceFlag', () => {
     expect(await resolveSyncEvidenceFlag(services)).toBe(true);
   });
 
+  it('CHAMBA-030: a typo in a role no longer turns vault.syncEvidence off', async () => {
+    const services = makeServices({
+      fs: new MemoryFilesystem({
+        '/home/test/.chamba/config.json': JSON.stringify({
+          version: 1,
+          overrides: { implementer: { model: 'claude-sonnet-4-8' } },
+          vault: { syncEvidence: true },
+        }),
+      }),
+    });
+    expect(await resolveSyncEvidenceFlag(services)).toBe(true);
+  });
+
   it('reads true from the project layer (<wsRoot>/.chamba/config.json)', async () => {
     const services = makeServices({
       fs: new MemoryFilesystem({

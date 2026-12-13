@@ -38,7 +38,7 @@ describe('CursorInstaller.install', () => {
 
     const planner = await fs.readFile('/cur/agents/planner.md');
     expect(planner).toContain('name: planner');
-    expect(planner).toContain('model: claude-opus-5'); // bare id from the default reparto
+    expect(planner).toMatch(/^model: claude-opus-5-5$/m); // bare id from the default reparto
     expect(planner).toContain('You are the planner.');
 
     const cfg = JSON.parse(await fs.readFile('/cur/mcp.json'));

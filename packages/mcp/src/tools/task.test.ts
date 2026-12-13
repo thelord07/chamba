@@ -325,6 +325,65 @@ describe('Test 2 — verify', () => {
     expect(evidence).not.toContain(FAKE_SECRET);
   });
 
+  it('CHAMBA-030 regression: an unknown model in the global config no longer erases its repos.<repo>.verify', async () => {
+    const config = JSON.stringify({
+      version: 1,
+      overrides: { implementer: { model: 'claude-sonnet-4-8' } },
+      repos: { chamba: { verify: [{ name: 'unit', command: 'node', args: ['pass.js'] }] } },
+    });
+    const services = makeServices({
+      files: { '/home/test/.chamba/config.json': config },
+      process: fakeProcess({ 'pass.js': { exitCode: 0 } }),
+    });
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', workItem: 'CHAMBA-160', route: 'small', criteria: ['hace X'] },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'verify',
+        workItem: 'CHAMBA-160',
+        worktreePath: '/ws/chamba',
+        repos: ['chamba'],
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(text(res)).toMatch(/1\/1 comando/);
+    expect(text(res)).toContain(
+      "la config global (/home/test/.chamba/config.json) tiene errores; se descartó overrides.implementer: model: unknown model 'claude-sonnet-4-8'",
+    );
+    const sc = res.structuredContent as { configProblems?: string[] };
+    expect(sc.configProblems).toHaveLength(1);
+  });
+
+  it('CHAMBA-030: a malformed repos.<repo> is dropped on its own and the verify reply says why', async () => {
+    const config = JSON.stringify({
+      version: 1,
+      repos: { chamba: { verify: [{ name: 'lint', command: 'pnpm check' }] } },
+    });
+    const services = makeServices({ files: { '/ws/.chamba/config.json': config } });
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', workItem: 'CHAMBA-161', route: 'small', criteria: ['hace X'] },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'verify',
+        workItem: 'CHAMBA-161',
+        worktreePath: '/ws/chamba',
+        repos: ['chamba'],
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(text(res)).toMatch(/sin comando configurado/);
+    expect(text(res)).toContain('la config del workspace (/ws/.chamba/config.json) tiene errores');
+    expect(text(res)).toContain('repos.chamba: verify.0.command');
+  });
+
   it('N12: threads cwd/timeoutSec/env from the config down to ProcessPort.run — not just SOME call', async () => {
     const config = JSON.stringify({
       version: 1,
@@ -697,6 +756,41 @@ describe('Test 4 — close', () => {
     });
     expect(res.isError).toBeTruthy();
     expect(text(res)).toMatch(/no tiene repos\.chamba\.verify configurado/);
+    expect(text(res)).not.toContain('tiene errores');
+  });
+
+  it('CHAMBA-030: rule 4 names the config layer with errors instead of only «no tiene verify»', async () => {
+    const services = makeServices({
+      files: {
+        '/home/test/.chamba/config.json': JSON.stringify({
+          version: 1,
+          repos: { chamba: { verify: [{ name: 'Unit', command: 'node' }] } },
+        }),
+      },
+    });
+    const { client } = await connect(services);
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'open', workItem: 'CHAMBA-162', route: 'risky', criteria: ['AC uno'] },
+    });
+    const ev = await seedEvidence(services, 'CHAMBA-162');
+    await client.callTool({
+      name: 'chamba_task',
+      arguments: {
+        action: 'update',
+        workItem: 'CHAMBA-162',
+        acUpdates: [{ id: 'AC-1', estado: 'pasa', evidence: [ev] }],
+      },
+    });
+    const res = await client.callTool({
+      name: 'chamba_task',
+      arguments: { action: 'close', workItem: 'CHAMBA-162', repos: ['chamba'] },
+    });
+    expect(res.isError).toBeTruthy();
+    expect(text(res)).toMatch(/no tiene repos\.chamba\.verify configurado/);
+    expect(text(res)).toContain(
+      'la config global (/home/test/.chamba/config.json) tiene errores; se descartó repos.chamba',
+    );
   });
 
   it('rule 5 (B2): an AC en «falla» blocks close, but partial+approvedByUser exempts it', async () => {

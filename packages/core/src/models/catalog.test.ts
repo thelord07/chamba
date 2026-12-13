@@ -39,8 +39,8 @@ describe('model catalog', () => {
   });
 
   it('exposes Fable 5 as an opt-in premium model, not the default', () => {
-    // Opus 5 is first so it's the visual/default entry (the recommended reasoning model).
-    expect(MODEL_CATALOG[0]?.id).toBe('claude-opus-5');
+    // Opus 5.5 is first so it's the visual/default entry (the recommended reasoning model).
+    expect(MODEL_CATALOG[0]?.id).toBe('claude-opus-5-5');
     const fable = mustGet('claude-fable-5');
     expect(fable.provider).toBe('anthropic');
     expect(fable.requires_data_retention).toBe(true);
@@ -63,6 +63,26 @@ describe('model catalog', () => {
     expect(modelCaveat(mustGet('claude-fable-5-1'))).toContain('data retention');
     expect(modelCaveat(mustGet('claude-opus-5-5'))).toBeUndefined();
     expect(modelCaveat(mustGet('claude-sonnet-5-5'))).toBeUndefined();
+  });
+
+  it('includes Haiku 5.5 with Anthropic effort levels and its tiered price (CHAMBA-030)', () => {
+    const haiku = mustGet('claude-haiku-5-5');
+    expect(haiku.provider).toBe('anthropic');
+    expect(resolveEffort(haiku, 'low')).toBe('low');
+    expect(resolveEffort(haiku, 'extreme')).toBe('max');
+    expect(haiku.description).toContain('$0.10/$0.50');
+    expect(haiku.description).toContain('$0.50/$2.50');
+    // A cheap model carries no adoption caveat (pricing_note is for premium tiers).
+    expect(modelCaveat(haiku)).toBeUndefined();
+  });
+
+  it('marks the 5.5 models as defaults and the 5 / 4.5 models as the previous generation', () => {
+    for (const id of ['claude-opus-5-5', 'claude-sonnet-5-5']) {
+      expect(mustGet(id).description).not.toMatch(/not a default/i);
+    }
+    for (const id of ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5']) {
+      expect(mustGet(id).description).toMatch(/previous-gen/i);
+    }
   });
 
   it('looks up by id and by provider', () => {

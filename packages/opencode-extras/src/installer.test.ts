@@ -38,7 +38,7 @@ describe('OpencodeInstaller.install', () => {
 
     const planner = await fs.readFile('/oc/agents/planner.md');
     expect(planner).toContain('mode: subagent');
-    expect(planner).toContain('model: anthropic/claude-opus-5'); // default reparto
+    expect(planner).toMatch(/^model: anthropic\/claude-opus-5-5$/m); // default reparto
     expect(planner).not.toContain('effort');
 
     const cfg = JSON.parse(await fs.readFile('/oc/opencode.json'));

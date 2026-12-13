@@ -41,6 +41,13 @@ export interface CloseGateInput {
   /** All repos touched by this task. */
   reposTouched: string[];
   /**
+   * CHAMBA-030: one line per config layer (where `repos` comes from) that is
+   * `partial` or `invalid`, e.g. «la config global (…) tiene errores: …».
+   * Appended to the «no tiene verify configurado» message so a typo in the
+   * config is named instead of looking like a missing `verify`.
+   */
+  configProblems?: string[];
+  /**
    * (B4) Every evidence path chamba itself has recorded for this document
    * (`doc.evidence[].path` + every `VerifyRun.commands[].evidencePath`, not
    * just the last run). An AC in `pasa` whose `evidence` entries don't
@@ -148,10 +155,12 @@ export function evaluateCloseGate(input: CloseGateInput): CloseGateResult {
         'no puedo determinar qué repo tocó esta tarea; pasa `repos` explícito en open/close o pide un cierre parcial.',
       );
     } else {
+      const problems = input.configProblems ?? [];
+      const problemsNote = problems.length > 0 ? ` Ojo: ${problems.join(' ')}` : '';
       for (const repo of input.reposTouched) {
         if (!input.reposWithVerifyConfigured.includes(repo)) {
           exemptable.push(
-            `el repo «${repo}» no tiene repos.${repo}.verify configurado; configúralo o pide cierre parcial.`,
+            `el repo «${repo}» no tiene repos.${repo}.verify configurado; configúralo o pide cierre parcial.${problemsNote}`,
           );
         }
       }
