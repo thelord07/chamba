@@ -1,4 +1,11 @@
-import { type AgentConfig, type AgentRole, type Effort, getModel, modelCaveat } from '@chamba/core';
+import {
+  type AgentConfig,
+  type AgentRole,
+  type Effort,
+  getModel,
+  modelCaveat,
+  resolveEffort,
+} from '@chamba/core';
 
 /**
  * Which shipped subagent asset file maps to which config role. These subagents
@@ -56,7 +63,9 @@ export function parseAgentMarkdown(text: string): ParsedAgent {
  * Render a subagent `.md` with `model` + `effort` injected from the config.
  * If the configured model is not an Anthropic model, Claude Code cannot run it,
  * so `model:` is omitted (the subagent inherits the session model) and a comment
- * records why. `effort` is always emitted in Claude Code vocabulary.
+ * records why. `effort` is emitted in Claude Code vocabulary — except for an
+ * Anthropic model with no effort levels (Claude Haiku 4.5, CHAMBA-031), where it
+ * is omitted rather than sending a value the model doesn't understand.
  */
 export function renderAgentMarkdown(parsed: ParsedAgent, cfg: AgentConfig): string {
   const model = getModel(cfg.model);
@@ -73,7 +82,12 @@ export function renderAgentMarkdown(parsed: ParsedAgent, cfg: AgentConfig): stri
       `# requested model '${cfg.model}' is not an Anthropic model; Claude Code uses the session model (inherit)`,
     );
   }
-  lines.push(`effort: ${effort}`, '---');
+  if (isAnthropic && model && resolveEffort(model, cfg.effort) === null) {
+    lines.push(`# ${cfg.model} has no effort levels; effort '${cfg.effort}' omitted`);
+  } else {
+    lines.push(`effort: ${effort}`);
+  }
+  lines.push('---');
 
   return `${lines.join('\n')}\n\n${parsed.body}\n`;
 }

@@ -127,13 +127,26 @@ describe('Installer.applyConfig', () => {
     const { fs, installer } = build({
       '/home/.chamba/config.json': JSON.stringify({
         version: 1,
+        overrides: { implementer: { model: 'claude-haiku-5-5', effort: 'low' } },
+      }),
+    });
+    await installer.applyConfig();
+    const impl = await fs.readFile('/home/.claude/agents/implementer.md');
+    expect(impl).toMatch(/^model: claude-haiku-5-5$/m);
+    expect(impl).toMatch(/^effort: low$/m);
+  });
+
+  it('a Haiku 4.5 role with effort configured generates the agent without effort (CHAMBA-031)', async () => {
+    const { fs, installer } = build({
+      '/home/.chamba/config.json': JSON.stringify({
+        version: 1,
         overrides: { implementer: { model: 'claude-haiku-4-5', effort: 'low' } },
       }),
     });
     await installer.applyConfig();
     const impl = await fs.readFile('/home/.claude/agents/implementer.md');
-    expect(impl).toContain('model: claude-haiku-4-5');
-    expect(impl).toContain('effort: low');
+    expect(impl).toMatch(/^model: claude-haiku-4-5$/m);
+    expect(impl).not.toMatch(/^effort:/m);
   });
 
   it('omits model for a non-Anthropic model and notes inherit', async () => {

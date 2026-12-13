@@ -85,6 +85,14 @@ describe('model catalog', () => {
     }
   });
 
+  it('declares Haiku 4.5 without effort levels (Haiku 5.5 is the first with them, CHAMBA-031)', () => {
+    const haiku45 = mustGet('claude-haiku-4-5');
+    for (const effort of EFFORT_LEVELS) {
+      expect(resolveEffort(haiku45, effort), effort).toBeNull();
+    }
+    expect(resolveEffort(mustGet('claude-haiku-5-5'), 'low')).toBe('low');
+  });
+
   it('looks up by id and by provider', () => {
     expect(getModel('claude-haiku-4-5')?.provider).toBe('anthropic');
     expect(getModel('nope')).toBeUndefined();

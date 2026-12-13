@@ -18,7 +18,7 @@ import {
   type WorktreeConfig,
 } from '@chamba/core';
 import { confirm } from '@inquirer/prompts';
-import { ConfigStore } from './config-store.js';
+import { ConfigStore, type ConfigWriteResult } from './config-store.js';
 import { Installer } from './installer.js';
 import { runWizard, runWorktreesWizard } from './wizard.js';
 
@@ -37,8 +37,12 @@ function projectConfigPath(): string {
 export function formatModels(): string {
   const lines = ['Available models:'];
   for (const m of MODEL_CATALOG) {
-    const thinking = m.supports_thinking ? 'thinking' : 'no-thinking';
-    lines.push(`  ${m.id.padEnd(24)} ${m.provider.padEnd(10)} ${thinking}  — ${m.description}`);
+    const thinking = m.supports_thinking ? 'thinking   ' : 'no-thinking';
+    // CHAMBA-031: whether the model has effort levels at all (Haiku 4.5 doesn't).
+    const effort = Object.values(m.effortMap).some((v) => v !== null) ? 'effort   ' : 'no-effort';
+    lines.push(
+      `  ${m.id.padEnd(24)} ${m.provider.padEnd(10)} ${thinking} ${effort}  — ${m.description}`,
+    );
   }
   return lines.join('\n');
 }
@@ -68,6 +72,19 @@ export async function formatShow(
   return lines.join('\n');
 }
 
+/**
+ * CHAMBA-031: what a write left behind, appended to the command's message —
+ * the parts still broken (kept in the file, ignored when read), or that the
+ * file is valid again.
+ */
+export function formatWriteNote(result: ConfigWriteResult): string {
+  if (result.dropped.length > 0) {
+    const parts = result.dropped.map((d) => `${d.path} (${d.message})`).join('; ');
+    return ` The file still has errors in: ${parts}. Those parts are kept as they are and ignored until you fix them.`;
+  }
+  return result.fixed ? ' The file is valid again.' : '';
+}
+
 export async function cmdSet(
   store: ConfigStore,
   args: { role: string; model: string; effort?: string },
@@ -77,9 +94,9 @@ export async function cmdSet(
   }
   const patch: Partial<AgentConfig> = { model: args.model };
   if (args.effort !== undefined) patch.effort = args.effort as AgentConfig['effort'];
-  await store.setRole(args.role as AgentRole, patch);
+  const result = await store.setRole(args.role as AgentRole, patch);
   const effortNote = args.effort ? ` with effort ${args.effort}` : '';
-  return `Set ${args.role} → ${args.model}${effortNote}. Run 'config apply' to regenerate subagents.`;
+  return `Set ${args.role} → ${args.model}${effortNote}. Run 'config apply' to regenerate subagents.${formatWriteNote(result)}`;
 }
 
 export function formatPresets(): string {
@@ -94,10 +111,11 @@ export async function cmdPreset(store: ConfigStore, name: string): Promise<strin
   if (!isPresetName(name)) {
     throw new ConfigError(`unknown preset '${name}'; valid presets: ${PRESET_NAMES.join(', ')}`);
   }
-  await store.setPreset(name);
+  const result = await store.setPreset(name);
   return (
     `Applied preset '${name}'. Per-role overrides (if any) still layer on top — ` +
-    "'config show' to see the result, 'config reset' to clear. Run 'config apply' to regenerate subagents."
+    "'config show' to see the result, 'config reset' to clear. Run 'config apply' to regenerate subagents." +
+    formatWriteNote(result)
   );
 }
 
@@ -228,9 +246,9 @@ export async function runConfigCommand(args: string[]): Promise<void> {
         }
         if (sub === 'init') {
           const patch = await runWorktreesWizard();
-          await store.setWorktrees(patch);
+          const result = await store.setWorktrees(patch);
           process.stdout.write(
-            `Wrote worktrees config to ${store.filePath}.${patch.copyEnvFiles ? ` Tip: add '${patch.root}/' to your .gitignore.` : ''}\n`,
+            `Wrote worktrees config to ${store.filePath}.${patch.copyEnvFiles ? ` Tip: add '${patch.root}/' to your .gitignore.` : ''}${formatWriteNote(result)}\n`,
           );
           return;
         }

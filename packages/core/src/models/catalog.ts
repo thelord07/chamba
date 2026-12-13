@@ -79,7 +79,7 @@ const GEMINI_PRO_EFFORT: Record<Effort, string> = {
   extreme: 'high',
 };
 
-// Ollama has no provider-level effort enum; thinking is a property of the model.
+// No effort knob: Ollama (thinking is a property of the model) and Claude Haiku 4.5.
 const NO_EFFORT: Record<Effort, string | null> = {
   low: null,
   medium: null,
@@ -191,9 +191,10 @@ export const MODEL_CATALOG: readonly ModelInfo[] = [
     id: 'claude-haiku-4-5',
     provider: 'anthropic',
     label: 'Claude Haiku 4.5',
-    description: 'Previous-gen Haiku. Superseded by Haiku 5.5.',
+    description: 'Previous-gen Haiku, no effort levels. Superseded by Haiku 5.5.',
     supports_thinking: true,
-    effortMap: ANTHROPIC_EFFORT,
+    // CHAMBA-031: Haiku 5.5 is the first Haiku with effort levels; 4.5 has none.
+    effortMap: NO_EFFORT,
   },
   {
     id: 'gpt-5.5',

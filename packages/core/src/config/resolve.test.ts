@@ -35,6 +35,16 @@ describe('buildHint', () => {
     expect(hint).toContain('advisory');
   });
 
+  it('flags that effort is advisory for a thinking model without effort levels (CHAMBA-031)', () => {
+    const hint = buildHint('summarizer', {
+      model: 'claude-haiku-4-5',
+      effort: 'low',
+      reasoning_priority: 'speed',
+    });
+    expect(hint).toContain('(this model has no effort levels, so effort is advisory)');
+    expect(buildHint('summarizer', resolved.summarizer)).not.toContain('advisory');
+  });
+
   it('describes the speed priority for cheap roles', () => {
     expect(buildHint('summarizer', resolved.summarizer)).toContain('speed');
   });
