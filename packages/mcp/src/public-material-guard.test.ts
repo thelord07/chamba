@@ -8,7 +8,9 @@
  * minúsculas y se compara por token. Un token es una corrida de [a-z0-9-] en
  * minúsculas; para atrapar nombres con guion dentro de otro mayor
  * (`x-nombre-api`) se prueban también todas las sub-secuencias contiguas de sus
- * partes separadas por guion.
+ * partes separadas por guion. Las siglas cortas (`FORBIDDEN_EXACT_SHA256`) solo
+ * cuentan como token completo, sin tramos, para no marcar palabras que las
+ * contengan (`x-sigla-new` o `siglas` no cuentan).
  *
  * Archivos: `git ls-files --cached --others --exclude-standard` desde la raíz
  * del repo (respeta .gitignore, así que node_modules y dist quedan fuera). Se
@@ -33,31 +35,53 @@ const FORBIDDEN_SHA256: ReadonlySet<string> = new Set([
   '04c3d6c3d0f82529ee2bb4d45b06efc4ca53f36cce0f237de0b43435906893f6',
 ]);
 
+/** sha256 (hex) de siglas prohibidas solo como token exacto, en minúsculas. */
+const FORBIDDEN_EXACT_SHA256: ReadonlySet<string> = new Set([
+  '27111dbdc33a697f92882ab126f190d417eeafbd6dcd949c80f88be896d60dc8',
+]);
+
+interface ForbiddenHashes {
+  /** Se comparan contra el token y sus tramos con guion. */
+  partial: ReadonlySet<string>;
+  /** Se comparan solo contra el token completo. */
+  exact: ReadonlySet<string>;
+}
+
+const FORBIDDEN: ForbiddenHashes = { partial: FORBIDDEN_SHA256, exact: FORBIDDEN_EXACT_SHA256 };
+
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** Candidatos de una línea: cada token y cada sub-secuencia contigua de sus partes con guion. */
-function candidates(line: string): Set<string> {
-  const out = new Set<string>();
-  for (const token of line.toLowerCase().split(/[^a-z0-9-]+/)) {
-    const parts = token.split('-').filter((p) => p !== '');
-    for (let i = 0; i < parts.length; i++) {
-      for (let j = i + 1; j <= parts.length; j++) out.add(parts.slice(i, j).join('-'));
-    }
+function tokens(line: string): string[] {
+  return line
+    .toLowerCase()
+    .split(/[^a-z0-9-]+/)
+    .filter((t) => t !== '');
+}
+
+/** Cada sub-secuencia contigua de las partes con guion de un token (incluido el token). */
+function spans(token: string): string[] {
+  const parts = token.split('-').filter((p) => p !== '');
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j <= parts.length; j++) out.push(parts.slice(i, j).join('-'));
   }
   return out;
 }
 
-function findForbidden(path: string, text: string, hashes: ReadonlySet<string>): string[] {
+function lineIsForbidden(line: string, hashes: ForbiddenHashes): boolean {
+  for (const token of tokens(line)) {
+    if (hashes.exact.has(sha256(token))) return true;
+    for (const span of spans(token)) if (hashes.partial.has(sha256(span))) return true;
+  }
+  return false;
+}
+
+function findForbidden(path: string, text: string, hashes: ForbiddenHashes): string[] {
   const hits: string[] = [];
   text.split('\n').forEach((line, i) => {
-    for (const c of candidates(line)) {
-      if (hashes.has(sha256(c))) {
-        hits.push(`${path}:${i + 1}`);
-        return;
-      }
-    }
+    if (lineIsForbidden(line, hashes)) hits.push(`${path}:${i + 1}`);
   });
   return hits;
 }
@@ -77,7 +101,10 @@ function repoFiles(): string[] {
 
 describe('material público sin nombres ajenos (CHAMBA-033)', () => {
   // Palabra ficticia, solo para estos casos: nunca entra en FORBIDDEN_SHA256.
-  const TEST_HASHES = new Set([sha256('palabraprohibida'), sha256('nombre-con-guion')]);
+  const TEST_HASHES: ForbiddenHashes = {
+    partial: new Set([sha256('palabraprohibida'), sha256('nombre-con-guion')]),
+    exact: new Set([sha256('sgx')]),
+  };
 
   it('detecta la palabra como token, sin distinguir mayúsculas', () => {
     expect(findForbidden('x.md', 'ok\nproject: PalabraProhibida\nok', TEST_HASHES)).toEqual([
@@ -102,10 +129,25 @@ describe('material público sin nombres ajenos (CHAMBA-033)', () => {
     expect(findForbidden('x.md', 'lms — Plataforma de cursos de Acme', TEST_HASHES)).toEqual([]);
   });
 
-  it('la lista real son 6 sha256 y no contiene la palabra ficticia', () => {
+  it('una sigla exacta solo cuenta como token completo', () => {
+    expect(findForbidden('x.md', "slug: 'SGX'", TEST_HASHES)).toEqual(['x.md:1']);
+    expect(findForbidden('x.md', 'C:\\vaults\\sgx', TEST_HASHES)).toEqual(['x.md:1']);
+    expect(findForbidden('x.md', '/api/g/sgx/push', TEST_HASHES)).toEqual(['x.md:1']);
+    expect(findForbidden('x.md', 'vaults/sgx-new', TEST_HASHES)).toEqual([]);
+    expect(findForbidden('x.md', 'scripts/seed-sgx.ts', TEST_HASHES)).toEqual([]);
+    expect(findForbidden('x.md', 'sgxs y asgx', TEST_HASHES)).toEqual([]);
+  });
+
+  it('las listas reales son sha256 y no contienen las palabras ficticias', () => {
     expect(FORBIDDEN_SHA256.size).toBe(6);
-    for (const h of FORBIDDEN_SHA256) expect(h).toMatch(/^[0-9a-f]{64}$/);
-    expect(FORBIDDEN_SHA256.has(sha256('palabraprohibida'))).toBe(false);
+    expect(FORBIDDEN_EXACT_SHA256.size).toBe(1);
+    for (const h of [...FORBIDDEN_SHA256, ...FORBIDDEN_EXACT_SHA256]) {
+      expect(h).toMatch(/^[0-9a-f]{64}$/);
+    }
+    for (const w of ['palabraprohibida', 'nombre-con-guion', 'sgx']) {
+      expect(FORBIDDEN_SHA256.has(sha256(w))).toBe(false);
+      expect(FORBIDDEN_EXACT_SHA256.has(sha256(w))).toBe(false);
+    }
   });
 
   it('ningún archivo del repo los menciona', () => {
@@ -120,7 +162,7 @@ describe('material público sin nombres ajenos (CHAMBA-033)', () => {
         continue; // borrado en el árbol de trabajo pero aún en el índice
       }
       if (text.includes('\0')) continue; // binario
-      hits.push(...findForbidden(path, text, FORBIDDEN_SHA256));
+      hits.push(...findForbidden(path, text, FORBIDDEN));
     }
     expect(hits).toEqual([]);
   });

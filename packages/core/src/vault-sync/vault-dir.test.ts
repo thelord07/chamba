@@ -908,8 +908,8 @@ describe('prepareVaultDir — win32 system trees and subfolders (CHAMBA-015 Test
   });
 
   it.each([
-    `${WIN_HOME}\\.chamba\\vaults\\cya`,
-    `${WIN_HOME}\\vaults\\cya`,
+    `${WIN_HOME}\\.chamba\\vaults\\equipo-a`,
+    `${WIN_HOME}\\vaults\\equipo-a`,
     'D:\\workspace\\vault',
     'C:\\WindowsData\\vault',
   ])('%s → accepted', async (input) => {

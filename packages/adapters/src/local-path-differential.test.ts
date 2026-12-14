@@ -39,7 +39,7 @@ describe('win32 isAbsolute — matches node:path.win32', () => {
   const cases: string[] = [
     'D:\\workspace\\vault',
     'd:/workspace/vault',
-    'C:\\Users\\x\\vaults\\cya',
+    'C:\\Users\\x\\vaults\\equipo-a',
     '\\\\srv\\share\\vault',
     '//srv/share/vault',
     '/foo',
@@ -79,7 +79,7 @@ describe('win32 normalizeLocal — semantic agreement with node:path.win32', () 
   const cases: Array<[string, string]> = [
     ['D:\\workspace\\vault', 'D:\\workspace\\vault'],
     ['d:/workspace/vault', 'd:\\workspace\\vault'], // note: both preserve case; caseFoldLocal is a separate step
-    ['C:\\Users\\x\\vaults\\cya', 'C:\\Users\\x\\vaults\\cya'],
+    ['C:\\Users\\x\\vaults\\equipo-a', 'C:\\Users\\x\\vaults\\equipo-a'],
     // Mixed separators
     ['D:/a\\b', 'D:\\a\\b'],
     // Trailing slash stripped (D6: we strip, node preserves on root only)
@@ -216,7 +216,7 @@ describe('localDirname matches node:path dirname', () => {
   it.each([
     'D:\\workspace\\vault',
     'C:\\toplevel',
-    'C:\\Users\\x\\vaults\\cya',
+    'C:\\Users\\x\\vaults\\equipo-a',
     '\\\\srv\\share\\vault',
   ])('win32 %s', (input) => {
     expect(localDirname(input, 'win32')).toBe(path.win32.dirname(input));

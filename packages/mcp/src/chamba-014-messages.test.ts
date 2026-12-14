@@ -67,7 +67,7 @@ function makeParcheNetworkError(): ParcheNetworkError {
     { code: ERROR_CODE },
   );
   return new ParcheNetworkError({
-    url: `${FAKE_SERVER}/api/g/cya/push?token=${FAKE_TOKEN}`,
+    url: `${FAKE_SERVER}/api/g/equipo-a/push?token=${FAKE_TOKEN}`,
     attempts: 4,
     code: ERROR_CODE,
     shortMessage: 'connect ETIMEDOUT',
@@ -88,7 +88,7 @@ const alwaysFailHttp = {
 async function makeServices(
   opts: { slug?: string; setupCredentials?: boolean; setupState?: boolean } = {},
 ): Promise<Services> {
-  const slug = opts.slug ?? 'cya';
+  const slug = opts.slug ?? 'equipo-a';
   const fs = new MemoryFilesystem();
   const homedir = '/home/test';
   const vaultDir = `${homedir}/.chamba/vaults/${slug}`;
@@ -193,7 +193,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
 
   it('CLI vault sync: incluye code, no filtra token ni Authorization', async () => {
     const svc = await makeServices();
-    const { err } = await makeCli(svc, ['sync', 'cya']);
+    const { err } = await makeCli(svc, ['sync', 'equipo-a']);
     const combined = err.join('\n');
     assertMessageSafe(combined, 'CLI vault sync');
     expect(combined).toContain(FAKE_HOST);
@@ -222,7 +222,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
 
   it('CLI vault join: join OK pero el primer sync falla por red → sugiere vault sync <slug>, no repetir el join', async () => {
     const parche = new FakeParche(makeClock());
-    const group = parche.seedGroup({ slug: 'cya', name: 'CyA' });
+    const group = parche.seedGroup({ slug: 'equipo-a', name: 'Equipo A' });
     parche.addInvite({ code: 'K7QX-M2RP', groupId: group.id, role: 'editor' });
     const svc = await makeServices({ setupCredentials: false, setupState: false });
     // Only the join (and its invite pre-check) reach the server; every sync request fails.
@@ -246,7 +246,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
     const combined = err.join('\n');
     expect(code).toBe(1);
     expect(combined).toContain(ERROR_CODE);
-    expect(combined).toContain('vault sync cya');
+    expect(combined).toContain('vault sync equipo-a');
     expect(combined).not.toContain('vault join');
   });
 
@@ -257,9 +257,9 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
     // link --dir with an existing vault dir that the link already points to (noop)
     // or a new dir that triggers finalizeAdoption → network error
     // Use a non-existing dir to trigger relink then confirm sync
-    const vaultDir = '/home/test/.chamba/vaults/cya-new';
+    const vaultDir = '/home/test/.chamba/vaults/equipo-a-new';
     await (svc.fs as MemoryFilesystem).mkdir(vaultDir);
-    const { err } = await makeCli(svc, ['link', 'cya', '--dir', vaultDir, '--yes']);
+    const { err } = await makeCli(svc, ['link', 'equipo-a', '--dir', vaultDir, '--yes']);
     const combined = err.join('\n');
     assertMessageSafe(combined, 'CLI vault link');
   });
@@ -268,7 +268,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
 
   it('CLI vault resync: incluye code, no filtra token ni Authorization', async () => {
     const svc = await makeServices();
-    const { err } = await makeCli(svc, ['resync', 'cya', '--yes']);
+    const { err } = await makeCli(svc, ['resync', 'equipo-a', '--yes']);
     const combined = err.join('\n');
     assertMessageSafe(combined, 'CLI vault resync');
   });
@@ -281,7 +281,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
     try {
       const result = await client.callTool({
         name: 'chamba_vault_sync',
-        arguments: { slug: 'cya' },
+        arguments: { slug: 'equipo-a' },
       });
       const text = textOf(result);
       assertMessageSafe(text, 'tool chamba_vault_sync');
@@ -311,13 +311,13 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
 
   it('tool chamba_vault_link: incluye code, no filtra token ni Authorization', async () => {
     const svc = await makeServices();
-    const vaultDir = '/home/test/.chamba/vaults/cya-new';
+    const vaultDir = '/home/test/.chamba/vaults/equipo-a-new';
     await (svc.fs as MemoryFilesystem).mkdir(vaultDir);
     const { client, server } = await connectMcp(svc);
     try {
       const result = await client.callTool({
         name: 'chamba_vault_link',
-        arguments: { slug: 'cya', dir: vaultDir, confirmUpload: true },
+        arguments: { slug: 'equipo-a', dir: vaultDir, confirmUpload: true },
       });
       const text = textOf(result);
       assertMessageSafe(text, 'tool chamba_vault_link');
@@ -334,7 +334,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
     try {
       const result = await client.callTool({
         name: 'chamba_vault_resync',
-        arguments: { slug: 'cya', confirmUpload: true },
+        arguments: { slug: 'equipo-a', confirmUpload: true },
       });
       const text = textOf(result);
       assertMessageSafe(text, 'tool chamba_vault_resync');
@@ -348,7 +348,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
   it('autosync warning: incluye code, no filtra token ni Authorization', async () => {
     // Set up a parche vault for autosync (needs a real state + credentials setup)
     // Using a FakeParche that fails on /changes
-    const slug = 'cya';
+    const slug = 'equipo-a';
     const fs = new MemoryFilesystem();
     const homedir = '/home/test';
     const vaultDir = `${homedir}/.chamba/vaults/${slug}`;

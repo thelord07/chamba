@@ -12,6 +12,6 @@ generar_bases: true
     - `lms/cursos/creacion` — Alta de cursos, módulos y lecciones. Alias: crear-cursos
     - `lms/cursos/gestion` — Edición, publicación, archivado.
   - `lms/gamificacion` — Puntos, insignias, rankings. Alias: gamification
-- `soporte` — Bugs y tareas de soporte CyA.
+- `soporte` — Bugs y tareas de soporte.
   - `soporte/bugs` — Errores reportados por clientes.
 - `infra` — Infraestructura y DevOps.

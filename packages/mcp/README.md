@@ -175,7 +175,7 @@ generar_bases: true    # set to false to disable .base file generation
     - `lms/cursos/creacion` — Course/module/lesson creation. Alias: crear-cursos
     - `lms/cursos/gestion` — Editing, publishing, archiving.
   - `lms/gamificacion` — Points, badges, rankings. Alias: gamification
-- `soporte` — Bugs and CyA support tasks.
+- `soporte` — Bugs and support tasks.
 ```
 
 Rules: slug segments `^[a-z0-9]+(-[a-z0-9]+)*$`, depth ≤ 4, every declared node must

@@ -28,7 +28,7 @@ describe('isAbsoluteLocal — win32', () => {
   const tbl: Array<[string, boolean]> = [
     ['D:\\workspace\\vault', true],
     ['d:/workspace/vault', true],
-    ['C:\\Users\\x\\vaults\\cya', true],
+    ['C:\\Users\\x\\vaults\\equipo-a', true],
     ['\\\\srv\\share\\vault', true],
     ['//srv/share/vault', true],
     ['/foo', true], // POSIX-style absolute on Windows
@@ -98,7 +98,7 @@ describe('normalizeLocal — win32', () => {
   const tbl: Array<[string, string]> = [
     ['D:\\workspace\\vault', 'D:\\workspace\\vault'],
     ['d:/workspace/vault', 'd:\\workspace\\vault'],
-    ['C:\\Users\\x\\vaults\\cya', 'C:\\Users\\x\\vaults\\cya'],
+    ['C:\\Users\\x\\vaults\\equipo-a', 'C:\\Users\\x\\vaults\\equipo-a'],
     ['\\\\srv\\share\\vault', '\\\\srv\\share\\vault'],
     // Trailing slash removal
     ['D:\\workspace\\vault\\', 'D:\\workspace\\vault'],
@@ -135,7 +135,7 @@ describe('normalizeLocal — posix', () => {
 describe('localDirname — win32', () => {
   const tbl: Array<[string, string]> = [
     ['D:\\workspace\\vault', 'D:\\workspace'],
-    ['C:\\Users\\x\\vaults\\cya', 'C:\\Users\\x\\vaults'],
+    ['C:\\Users\\x\\vaults\\equipo-a', 'C:\\Users\\x\\vaults'],
     ['C:\\toplevel', 'C:\\'],
     ['\\\\srv\\share\\vault', '\\\\srv\\share\\'],
   ];

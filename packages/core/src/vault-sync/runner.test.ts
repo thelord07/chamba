@@ -2074,19 +2074,19 @@ describe('CHAMBA-014 — parcheNetworkErrorMessage', () => {
     const { parcheNetworkErrorMessage } = await import('./messages.js');
 
     const err = new ParcheNetworkError({
-      url: 'https://parche.chamba.tools/api/g/cya/push?token=pch_TESTSECRET999',
+      url: 'https://parche.chamba.tools/api/g/equipo-a/push?token=pch_TESTSECRET999',
       attempts: 3,
       code: 'UND_ERR_CONNECT_TIMEOUT',
       shortMessage: 'connect timeout',
     });
 
-    const msg = parcheNetworkErrorMessage(err, { slug: 'cya' });
+    const msg = parcheNetworkErrorMessage(err, { slug: 'equipo-a' });
 
     // Exact format check (§4.3)
     expect(msg).toBe(
       'parche: no se pudo conectar a parche.chamba.tools tras 3 intentos ' +
         '(UND_ERR_CONNECT_TIMEOUT: connect timeout). ' +
-        'Lo ya subido queda guardado; vuelve a correr `npx @chamba/mcp vault sync cya`.',
+        'Lo ya subido queda guardado; vuelve a correr `npx @chamba/mcp vault sync equipo-a`.',
     );
 
     // No secrets
