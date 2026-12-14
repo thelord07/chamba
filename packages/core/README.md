@@ -167,7 +167,7 @@ const summary = await syncOnce({ fs, http, hash, clock }, {
   server: 'https://parche.chamba.tools',
   slug: 'my-group',
   token: 'pch_…',
-  localAuthor: 'joys',
+  localAuthor: 'ana',
   device: 'laptop',
 });
 // summary: { pushed, pulled, conflicts, movedToTrash, errors }
@@ -183,7 +183,7 @@ Calls `POST /api/join`, saves the device token to `~/.chamba/credentials.json` (
 
 When local and remote both modified a file from the same base:
 
-1. Local version is written to `a (conflicto joys).md` with YAML frontmatter (`conflict_of`, `conflict_base`, `conflict_at`).
+1. Local version is written to `a (conflicto ana).md` with YAML frontmatter (`conflict_of`, `conflict_base`, `conflict_at`).
 2. Remote version replaces `a.md`.
 3. The copy is pushed in phase 3 (`baseHash: null`, new file).
 

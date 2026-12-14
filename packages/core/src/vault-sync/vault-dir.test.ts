@@ -14,7 +14,7 @@ import {
   SYSTEM_DIRS,
 } from './vault-dir.js';
 
-const HOME = '/home/joys';
+const HOME = '/home/ana';
 const CWD = '/proj';
 
 // ─── resolveVaultDir ──────────────────────────────────────────────────────────
@@ -25,7 +25,7 @@ describe('resolveVaultDir', () => {
   });
 
   it('returns default path when dir is absent (AC1,3)', () => {
-    expect(resolveVaultDir({}, HOME, 'group')).toBe('/home/joys/.chamba/vaults/group');
+    expect(resolveVaultDir({}, HOME, 'group')).toBe('/home/ana/.chamba/vaults/group');
   });
 
   it('resolveVaultDir({}, "/home", "g") === "/home/.chamba/vaults/g" (AC1 grep check)', () => {
@@ -41,7 +41,7 @@ describe('expandTilde', () => {
   });
 
   it('expands ~/path to homedir/path', () => {
-    expect(expandTilde('~/vault', HOME)).toBe('/home/joys/vault');
+    expect(expandTilde('~/vault', HOME)).toBe('/home/ana/vault');
   });
 
   it('leaves non-tilde paths unchanged', () => {
@@ -106,7 +106,7 @@ describe('SYSTEM_DIRS', () => {
   it('does not contain a subdir of a system dir (subcategories are allowed)', () => {
     expect(SYSTEM_DIRS.has('/tmp/mi-vault')).toBe(false);
     expect(SYSTEM_DIRS.has('/Volumes/Disco/vault')).toBe(false);
-    expect(SYSTEM_DIRS.has('/Users/joys/vault')).toBe(false);
+    expect(SYSTEM_DIRS.has('/Users/ana/vault')).toBe(false);
   });
 });
 
@@ -207,10 +207,10 @@ describe('prepareVaultDir — is_system (AC7, D3)', () => {
 
 describe('prepareVaultDir — home-relative system dirs (D3)', () => {
   it.each([
-    ['~/Library', '/home/joys/Library'],
-    ['~/.ssh', '/home/joys/.ssh'],
-    ['~/.chamba', '/home/joys/.chamba'],
-    ['~/.config', '/home/joys/.config'],
+    ['~/Library', '/home/ana/Library'],
+    ['~/.ssh', '/home/ana/.ssh'],
+    ['~/.chamba', '/home/ana/.chamba'],
+    ['~/.config', '/home/ana/.config'],
   ])('rejects %s (is_system)', async (input) => {
     const fs = new MemoryFilesystem();
     await expect(
@@ -234,7 +234,7 @@ describe('prepareVaultDir — home-relative system dirs (D3)', () => {
         existingLinks: [],
       },
     );
-    expect(result.vaultDir).toBe('/home/joys/.chamba/vaults/x');
+    expect(result.vaultDir).toBe('/home/ana/.chamba/vaults/x');
   });
 });
 
@@ -242,11 +242,11 @@ describe('prepareVaultDir — Windows system dirs (D3)', () => {
   // Note: Windows paths are checked on the raw expanded path (before POSIX normalization),
   // since Windows paths don't conform to POSIX conventions.
   it.each([
-    ['C:\\', 'C:\\Users\\joys', 'C:\\proj'],
-    ['C:\\Windows', 'C:\\Users\\joys', 'C:\\proj'],
-    ['C:\\Users', 'C:\\Users\\joys', 'C:\\proj'],
-    ['C:\\Program Files', 'C:\\Users\\joys', 'C:\\proj'],
-    ['C:\\Program Files (x86)', 'C:\\Users\\joys', 'C:\\proj'],
+    ['C:\\', 'C:\\Users\\ana', 'C:\\proj'],
+    ['C:\\Windows', 'C:\\Users\\ana', 'C:\\proj'],
+    ['C:\\Users', 'C:\\Users\\ana', 'C:\\proj'],
+    ['C:\\Program Files', 'C:\\Users\\ana', 'C:\\proj'],
+    ['C:\\Program Files (x86)', 'C:\\Users\\ana', 'C:\\proj'],
   ])('rejects Windows system dir %s (is_system)', async (path, winHome) => {
     const fs = new MemoryFilesystem();
     await expect(
@@ -275,7 +275,7 @@ describe('prepareVaultDir — Windows system dirs (D3)', () => {
         { fs },
         {
           input: 'C:',
-          homedir: 'C:\\Users\\joys',
+          homedir: 'C:\\Users\\ana',
           cwd: 'C:\\proj',
           slug: 'g',
           server: 'srv',
@@ -286,7 +286,7 @@ describe('prepareVaultDir — Windows system dirs (D3)', () => {
     ).rejects.toMatchObject({ code: 'unsupported_path' });
   });
 
-  it('accepts C:\\Users\\joys\\vault on win32 (D3)', async () => {
+  it('accepts C:\\Users\\ana\\vault on win32 (D3)', async () => {
     const fs = new MemoryFilesystem();
     // Use a POSIX path that would be accepted by the Windows validator
     const result = await prepareVaultDir(
@@ -555,22 +555,22 @@ function makeWin32Stub(): import('../ports/filesystem.js').FilesystemPort {
 }
 
 describe('prepareVaultDir — Windows platform (win32 path support, CHAMBA-015)', () => {
-  it('C:\\Users\\joys\\vault → accepts and canonicalizes via realpath', async () => {
+  it('C:\\Users\\ana\\vault → accepts and canonicalizes via realpath', async () => {
     // CHAMBA-015 B4: Windows absolute paths are now accepted; unsupported_platform is never produced.
     const fs = makeWin32Stub();
     const result = await prepareVaultDir(
       { fs },
       {
-        input: 'C:\\Users\\joys\\vault',
-        homedir: 'C:\\Users\\joys',
-        cwd: 'C:\\Users\\joys',
+        input: 'C:\\Users\\ana\\vault',
+        homedir: 'C:\\Users\\ana',
+        cwd: 'C:\\Users\\ana',
         slug: 'g',
         server: 'srv',
         existingLinks: [],
         platform: 'win32',
       },
     );
-    expect(result.vaultDir).toBe('C:\\Users\\joys\\vault');
+    expect(result.vaultDir).toBe('C:\\Users\\ana\\vault');
   });
 
   it('C:\\Windows → is_system (Windows system dirs are rejected)', async () => {
@@ -580,8 +580,8 @@ describe('prepareVaultDir — Windows platform (win32 path support, CHAMBA-015)'
         { fs },
         {
           input: 'C:\\Windows',
-          homedir: 'C:\\Users\\joys',
-          cwd: 'C:\\Users\\joys',
+          homedir: 'C:\\Users\\ana',
+          cwd: 'C:\\Users\\ana',
           slug: 'g',
           server: 'srv',
           existingLinks: [],
@@ -591,16 +591,16 @@ describe('prepareVaultDir — Windows platform (win32 path support, CHAMBA-015)'
     ).rejects.toMatchObject({ code: 'is_system' });
   });
 
-  it('C:\\Users\\joys\\..\\..\\Windows → is_system (normalizeLocal resolves .. then rejects)', async () => {
+  it('C:\\Users\\ana\\..\\..\\Windows → is_system (normalizeLocal resolves .. then rejects)', async () => {
     // CHAMBA-015 B4: normalizeLocal resolves .. to C:\Windows which is is_system.
     const fs = makeWin32Stub();
     await expect(
       prepareVaultDir(
         { fs },
         {
-          input: 'C:\\Users\\joys\\..\\..\\Windows',
-          homedir: 'C:\\Users\\joys',
-          cwd: 'C:\\Users\\joys',
+          input: 'C:\\Users\\ana\\..\\..\\Windows',
+          homedir: 'C:\\Users\\ana',
+          cwd: 'C:\\Users\\ana',
           slug: 'g',
           server: 'srv',
           existingLinks: [],
@@ -908,8 +908,8 @@ describe('prepareVaultDir — win32 system trees and subfolders (CHAMBA-015 Test
   });
 
   it.each([
-    `${WIN_HOME}\\.chamba\\vaults\\cya`,
-    `${WIN_HOME}\\vaults\\cya`,
+    `${WIN_HOME}\\.chamba\\vaults\\equipo-a`,
+    `${WIN_HOME}\\vaults\\equipo-a`,
     'D:\\workspace\\vault',
     'C:\\WindowsData\\vault',
   ])('%s → accepted', async (input) => {

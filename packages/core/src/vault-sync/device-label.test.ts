@@ -4,7 +4,7 @@ import { joinRequestSchema } from './protocol.js';
 
 describe('defaultDeviceLabel', () => {
   it('keeps a normal hostname unchanged', () => {
-    expect(defaultDeviceLabel('joys-macbook.local')).toBe('joys-macbook.local');
+    expect(defaultDeviceLabel('ana-macbook.local')).toBe('ana-macbook.local');
   });
 
   it('cuts a long hostname (CI runner) to 64 chars and the result passes the protocol schema', () => {
@@ -14,7 +14,7 @@ describe('defaultDeviceLabel', () => {
     expect(host.startsWith(label ?? '')).toBe(true);
     const parsed = joinRequestSchema.safeParse({
       code: 'K7QX-M2RP',
-      name: 'Joys',
+      name: 'Ana',
       email: 'j@x.dev',
       deviceLabel: label,
     });

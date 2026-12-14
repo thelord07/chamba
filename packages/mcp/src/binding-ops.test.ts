@@ -221,7 +221,7 @@ describe('formatSyncOutput', () => {
     const summary = {
       pushed: 3,
       pulled: 5,
-      conflicts: [{ path: 'note.md', copyPath: 'note (conflicto Joys).md' }],
+      conflicts: [{ path: 'note.md', copyPath: 'note (conflicto Ana).md' }],
       movedToTrash: ['deleted.md'],
       movedToTrashEntries: [{ path: 'deleted.md', trashPath: '.chamba-sync/trash/deleted.md' }],
       errors: ['some error'],
@@ -231,7 +231,7 @@ describe('formatSyncOutput', () => {
     expect(out.pushed).toBe(3);
     expect(out.pulled).toBe(5);
     expect(out.conflicts).toHaveLength(1);
-    expect(out.conflicts[0]).toEqual({ path: 'note.md', copyPath: 'note (conflicto Joys).md' });
+    expect(out.conflicts[0]).toEqual({ path: 'note.md', copyPath: 'note (conflicto Ana).md' });
     expect(out.movedToTrash).toHaveLength(1);
     expect(out.movedToTrash[0]).toEqual({
       path: 'deleted.md',
@@ -244,7 +244,7 @@ describe('formatSyncOutput', () => {
   it('caps conflicts at 50 and adds truncated.conflicts count', () => {
     const conflicts = Array.from({ length: 51 }, (_, i) => ({
       path: `note${i}.md`,
-      copyPath: `note${i} (conflicto Joys).md`,
+      copyPath: `note${i} (conflicto Ana).md`,
     }));
 
     const summary = {
@@ -286,8 +286,8 @@ describe('formatSyncOutput', () => {
       pushed: 1,
       pulled: 2,
       conflicts: [
-        { path: 'a.md', copyPath: 'a (conflicto Joys).md' },
-        { path: 'b.md', copyPath: 'b (conflicto Joys).md' },
+        { path: 'a.md', copyPath: 'a (conflicto Ana).md' },
+        { path: 'b.md', copyPath: 'b (conflicto Ana).md' },
       ],
       movedToTrash: ['c.md'],
       movedToTrashEntries: [{ path: 'c.md', trashPath: '.chamba-sync/trash/c.md' }],

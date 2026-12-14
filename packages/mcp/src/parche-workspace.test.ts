@@ -108,7 +108,7 @@ describe('AC3 — in workspace, no TTY, no --scope', () => {
     const { parche } = makeParche();
     const svc = await makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     expect(r.code).toBe(1);
     expect(r.err.join('\n')).toContain('--scope');
@@ -122,7 +122,7 @@ describe('AC3 — in workspace, no TTY, no --scope', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -160,7 +160,7 @@ describe('AC3 — in workspace, no TTY, no --scope', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -199,7 +199,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -226,7 +226,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -252,7 +252,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -278,7 +278,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -310,7 +310,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -348,7 +348,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -376,7 +376,7 @@ describe('AC4 — pre-check with existing binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -415,7 +415,7 @@ describe('R6 — parche.json write failure', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -439,7 +439,7 @@ describe('AC8 — unlink scope workspace', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -480,7 +480,7 @@ describe('AC8 — unlink scope workspace', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -503,7 +503,7 @@ describe('AC3 — TTY scope prompt', () => {
     const { parche } = makeParche();
     const svc = await makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: true,
       prompt: async () => 'workspace',
     });
@@ -518,7 +518,7 @@ describe('AC3 — TTY scope prompt', () => {
     const { parche } = makeParche();
     const svc = await makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: true,
       prompt: async () => 'global',
     });
@@ -547,7 +547,7 @@ describe('vault sync — in workspace with binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -587,7 +587,7 @@ describe('vault sync — in workspace with binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -625,7 +625,7 @@ describe('O1 — vault link updates workspace binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -669,7 +669,7 @@ describe('O1 — vault link updates workspace binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -707,7 +707,7 @@ describe('O1 — vault link updates workspace binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -761,7 +761,7 @@ describe('O1 — vault link updates workspace binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',
@@ -799,7 +799,7 @@ describe('O1 — vault link updates workspace binding', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--scope',

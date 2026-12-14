@@ -13,7 +13,7 @@ const SLUG = 'my-group';
 
 const ENTRY = {
   token: 'pch_test_abc123',
-  user: { id: 'usr1', name: 'Joys' },
+  user: { id: 'usr1', name: 'Ana' },
   device: { id: 'dev1', label: 'laptop' },
   role: 'editor' as const,
 };

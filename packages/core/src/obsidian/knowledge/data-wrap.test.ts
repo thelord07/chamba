@@ -11,12 +11,8 @@ describe('wrapVaultData', () => {
   });
 
   it('includes author/estado/ruta in the header when present', () => {
-    const out = wrapVaultData(
-      'cuerpo',
-      { author: 'Joys', estado: 'propuesto', ruta: 'a.md' },
-      'n1',
-    );
-    expect(out).toContain('ruta: a.md · author: Joys · estado: propuesto');
+    const out = wrapVaultData('cuerpo', { author: 'Ana', estado: 'propuesto', ruta: 'a.md' }, 'n1');
+    expect(out).toContain('ruta: a.md · author: Ana · estado: propuesto');
   });
 
   it('omits the header line entirely when no meta is given', () => {

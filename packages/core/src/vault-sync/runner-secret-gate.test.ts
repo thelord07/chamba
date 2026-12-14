@@ -17,7 +17,7 @@ import { readState, writeState } from './state-store.js';
 const VAULT = '/vault';
 const SERVER = 'https://parche.example.com';
 const SLUG = 'test-group';
-const LOCAL_AUTHOR = 'joys';
+const LOCAL_AUTHOR = 'ana';
 
 function makeClock(iso = '2026-10-29T12:00:00Z'): ClockPort {
   return {
@@ -758,14 +758,14 @@ describe('CHAMBA-023 S7.10 — phase 3 (conflict copy) rejected by the server', 
 
     const summary = await syncOnce(deps, makeSyncOpts(u1));
 
-    expect(summary.conflicts).toEqual([{ path: 'note.md', copyPath: 'note (conflicto joys).md' }]);
+    expect(summary.conflicts).toEqual([{ path: 'note.md', copyPath: 'note (conflicto ana).md' }]);
     expect(summary.blockedBySecretServer).toEqual([
-      { path: 'note (conflicto joys).md', kinds: ['assignment'] },
+      { path: 'note (conflicto ana).md', kinds: ['assignment'] },
     ]);
     expect(summary.errors).toEqual([]);
 
     const state = await readState(deps.fs, VAULT);
-    expect(state?.files['note (conflicto joys).md']).toBeUndefined();
+    expect(state?.files['note (conflicto ana).md']).toBeUndefined();
   });
 
   it('variant: content already rejected in phase 1 is NOT re-PUT in phase 3 (rejectedHashes shared, 1 PUT total)', async () => {
@@ -803,7 +803,7 @@ describe('CHAMBA-023 S7.10 — phase 3 (conflict copy) rejected by the server', 
     expect(summary.errors).toEqual([]);
     expect(summary.blockedBySecretServer?.map((b) => b.path).sort()).toEqual([
       'decoy.md',
-      'note (conflicto joys).md',
+      'note (conflicto ana).md',
     ]);
 
     const putCalls = parche.requestLog.filter(
@@ -830,7 +830,7 @@ describe('CHAMBA-023 S7.12 — adoption via joinOnce (real knobs)', () => {
       vaultDir: VAULT,
       server: SERVER,
       homedir: '/home/test',
-      joinRequest: { code: 'ABCD-1234', name: 'joys', email: 'joys@test.com' },
+      joinRequest: { code: 'ABCD-1234', name: 'ana', email: 'ana@test.com' },
     });
 
     expect(result.summary.blockedBySecretServer).toEqual([

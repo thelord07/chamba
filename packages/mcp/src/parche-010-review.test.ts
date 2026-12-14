@@ -130,7 +130,7 @@ describe('AC6 — chamba_vault_join: needs-scope inside workspace', () => {
 
     const result = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev' },
     });
 
     // No isError — needsScope is a prompt, not an error
@@ -167,7 +167,7 @@ describe('AC6 — chamba_vault_join: needs-scope inside workspace', () => {
       name: 'chamba_vault_join',
       arguments: {
         code: 'K7QX-M2RP',
-        name: 'Joys',
+        name: 'Ana',
         email: 'j@x.dev',
         scope: 'workspace',
         confirmUpload: true,
@@ -208,7 +208,7 @@ describe('vault-link — updatedBindings after re-link', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--yes',
@@ -262,7 +262,7 @@ describe('AC2 — chamba_vault_resync: corrupt state.json, conflict, local-only,
     const svc = makeServices(parche, { fs });
 
     // Join first to get credentials
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--yes']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--yes']);
 
     const vaultDir = `${HOMEDIR}/.chamba/vaults/team-alpha`;
 
@@ -356,7 +356,7 @@ describe('AC2 — chamba_vault_resync: corrupt state.json, conflict, local-only,
     const svc = makeServices(parche, { fs });
 
     // Join first
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--yes']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--yes']);
 
     const vaultDir = `${HOMEDIR}/.chamba/vaults/team-alpha`;
     const localFilesBefore = await listFiles(fs, vaultDir);

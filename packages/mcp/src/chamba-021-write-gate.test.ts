@@ -168,7 +168,7 @@ describe('D-Q1 — chamba_remember rejects a possible secret before writing (bou
     const creds = new CredentialsStore(fs, '/home/test');
     await creds.set(SERVER, SLUG, {
       token,
-      user: { id: 'u1', name: 'joys' },
+      user: { id: 'u1', name: 'ana' },
       device: { id: 'dev1', label: 'laptop' },
       role: 'editor',
       dir: VAULT,
@@ -199,7 +199,7 @@ describe('S11 — provenance on a clean write (no secret)', () => {
       process: {
         exec: async (cmd: string, args: string[]) => {
           if (cmd === 'git' && args[0] === 'config') {
-            return { stdout: 'Joys Florez\n', stderr: '', exitCode: 0 };
+            return { stdout: 'Ana Torres\n', stderr: '', exitCode: 0 };
           }
           return { stdout: '', stderr: '', exitCode: 0 };
         },
@@ -215,7 +215,7 @@ describe('S11 — provenance on a clean write (no secret)', () => {
     const content = await svc.fs.readFile('/proj/.chamba/memory/auth.md');
     expect(content).toContain('agent: chamba/remember@1.14.0');
     expect(content).toContain('estado: propuesto');
-    expect(content).toContain('author: Joys Florez');
+    expect(content).toContain('author: Ana Torres');
     expect(content).not.toMatch(/author:.*@/); // author is never an email
   });
 

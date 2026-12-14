@@ -41,12 +41,12 @@ generar_bases: true
 ---
 # Vocabulario de temas
 
-- \`lms\` — LMS de Lapzo. Alias: plataforma
+- \`lms\` — Plataforma de cursos de Acme. Alias: plataforma
   - \`lms/cursos\` — Cursos y su ciclo de vida.
     - \`lms/cursos/creacion\` — Alta de cursos, módulos y lecciones. Alias: crear-cursos
     - \`lms/cursos/gestion\` — Edición, publicación, archivado.
   - \`lms/gamificacion\` — Puntos, insignias, rankings. Alias: gamification
-- \`soporte\` — Bugs y tareas de soporte CyA.
+- \`soporte\` — Bugs y tareas de soporte.
   - \`soporte/bugs\` — Errores reportados por clientes.
 - \`infra\` — Infraestructura y DevOps.
 `;
@@ -429,7 +429,7 @@ Bugs del mes.`,
 
   it('renderVocabulary generates valid VOCABULARIO.md for valid nodes', () => {
     const result = renderVocabulary([
-      { path: 'lms', description: 'LMS de Lapzo', aliases: ['plataforma'] },
+      { path: 'lms', description: 'Plataforma de cursos de Acme', aliases: ['plataforma'] },
       { path: 'lms/cursos', description: 'Cursos y su ciclo de vida' },
     ]);
     expect(result.errors).toHaveLength(0);

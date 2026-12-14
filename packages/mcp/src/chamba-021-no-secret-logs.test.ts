@@ -54,7 +54,7 @@ async function setup() {
   const parche = new FakeParche(clock);
   const group = parche.seedGroup({ slug: SLUG, name: 'Test Group' });
   parche.addInvite({ code: 'ABCD-1234', groupId: group.id, role: 'editor' });
-  const user = { id: 'usr1', name: 'joys', email: 'joys@test.com' };
+  const user = { id: 'usr1', name: 'ana', email: 'ana@test.com' };
   const token = parche.addDevice(group.id, { userId: user.id, label: 'laptop', role: 'editor' });
 
   const fs = new MemoryFilesystem({

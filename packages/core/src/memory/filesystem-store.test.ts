@@ -70,24 +70,24 @@ describe('FilesystemMemoryStore — CHAMBA-021 S11 provenance', () => {
     const fs = new MemoryFilesystem({});
     const store = new FilesystemMemoryStore(fs, clockAt('2026-06-09T10:00:00Z'), '/proj');
     const provenance = {
-      author: 'Joys',
+      author: 'Ana',
       agent: 'chamba/remember@1.0.0',
       written_at: '2026-06-09T10:00:00.000Z',
     };
     const memory = await store.remember({ key: 'k', content: 'hello', provenance });
-    expect(memory.author).toBe('Joys');
+    expect(memory.author).toBe('Ana');
     expect(memory.agent).toBe('chamba/remember@1.0.0');
     expect(memory.estado).toBe('propuesto');
 
     const file = await fs.readFile(memory.path);
-    expect(file).toContain('author: Joys');
+    expect(file).toContain('author: Ana');
     expect(file).toContain('estado: propuesto');
   });
 
   it('re-remembering an existing chamba memory updates written_at/agent/author and keeps estado propuesto', async () => {
     const fs = new MemoryFilesystem({});
     const provenance = {
-      author: 'Joys',
+      author: 'Ana',
       agent: 'chamba/remember@1.0.0',
       written_at: '2026-06-09T10:00:00.000Z',
     };
@@ -124,7 +124,7 @@ describe('FilesystemMemoryStore — CHAMBA-021 S11 provenance', () => {
       key: 'k',
       content: 'agent update',
       provenance: {
-        author: 'Joys',
+        author: 'Ana',
         agent: 'chamba/remember@1.0.0',
         written_at: '2026-06-09T10:00:00.000Z',
       },

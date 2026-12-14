@@ -481,7 +481,7 @@ describe('close notice', () => {
       workItem: 'CHAMBA-920',
       acUpdates: [
         { id: 'AC-1', estado: 'pasa', evidence: [ev] },
-        { id: 'AC-2', estado: 'pendiente', reason: 'lo corre Joys' },
+        { id: 'AC-2', estado: 'pendiente', reason: 'lo corre Ana' },
       ],
     });
     const close = await call(client, { action: 'close', workItem: 'CHAMBA-920' });

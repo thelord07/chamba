@@ -137,7 +137,7 @@ tags:
 keywords: [POST /courses, módulos, api key, hu-lms-api-01]   # 0..10, each ≤ 40 chars
 aliases: ["cursos LMS API"]          # optional, native Obsidian
 work_item: hu-lms-api-01             # optional: groups plan/summary/report for the same HU/ticket
-project: lapzo-lms-api               # optional (slugifyGitRemote)
+project: acme-api                    # optional (slugifyGitRemote)
 related: ["plans/2026-10-29-hu-lms-api-01.md"]   # optional, vault-relative paths
 temas_propuestos: [lms/certificados] # optional: requested topics not yet in the vocabulary
 source: chamba
@@ -170,12 +170,12 @@ umbral_dividir: 25     # nodes with > N direct notes are offered for splitting
 generar_bases: true    # set to false to disable .base file generation
 ---
 # Vocabulario de temas
-- `lms` — LMS de Lapzo. Alias: plataforma
+- `lms` — Plataforma de cursos de Acme. Alias: plataforma
   - `lms/cursos` — Courses and their lifecycle.
     - `lms/cursos/creacion` — Course/module/lesson creation. Alias: crear-cursos
     - `lms/cursos/gestion` — Editing, publishing, archiving.
   - `lms/gamificacion` — Points, badges, rankings. Alias: gamification
-- `soporte` — Bugs and CyA support tasks.
+- `soporte` — Bugs and support tasks.
 ```
 
 Rules: slug segments `^[a-z0-9]+(-[a-z0-9]+)*$`, depth ≤ 4, every declared node must
@@ -298,7 +298,7 @@ chamba_vault_navigate({ tema: "lms" })
 
 ```
 # Nodo: `lms`
-LMS de Lapzo.
+Plataforma de cursos de Acme.
 
 ## Subtemas
 - `lms/cursos` — Courses and their lifecycle. · 20 nota(s)
@@ -533,7 +533,7 @@ cualquier carpeta con `--dir`:
 ```bash
 # Apuntar a un vault de Obsidian ya existente
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --dir ~/Documents/ObsidianVault \
   --yes
 
@@ -568,7 +568,7 @@ folder with `--dir`:
 ```bash
 # Point at an existing Obsidian vault
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --dir ~/Documents/ObsidianVault \
   --yes
 
@@ -616,7 +616,7 @@ the tools stop and tell you what's wrong instead of falling back silently.
 ```sh
 # Inside a workspace directory:
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --scope workspace \
   --yes
 ```
@@ -682,7 +682,7 @@ explican el problema, sin caer silenciosamente a otra opción.
 ```sh
 # Dentro de un directorio workspace:
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --scope workspace \
   --yes
 ```

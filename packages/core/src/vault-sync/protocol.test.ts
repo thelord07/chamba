@@ -205,7 +205,7 @@ describe('pushRequestSchema — AC4', () => {
 });
 
 describe('joinRequestSchema — code', () => {
-  const validBase = { name: 'Joys', email: 'joys@example.com' };
+  const validBase = { name: 'Ana', email: 'ana@example.com' };
 
   it('normalizes lowercase to uppercase', () => {
     const result = joinRequestSchema.parse({ ...validBase, code: 'k7qx-m2rp' });
@@ -233,7 +233,7 @@ describe('joinRequestSchema — code', () => {
 
 describe('joinResponseSchema', () => {
   const validUserDevice = {
-    user: { id: 'u1', name: 'Joys' },
+    user: { id: 'u1', name: 'Ana' },
     device: { id: 'd1', label: 'MacBook' },
   };
 
@@ -313,7 +313,7 @@ describe('deviceAuthPollResponseSchema', () => {
       deviceToken: 'tok456',
       group: { id: '2', slug: 'g2', name: 'G2' },
       role: 'admin',
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'MacBook' },
     });
     expect(result).toMatchObject({ status: 'approved', role: 'admin' });
@@ -346,12 +346,12 @@ describe('joinRequestSchema — 002c AC2', () => {
   it('002c AC2: normalizes code to uppercase, trims name, lowercases email, deviceLabel undefined', () => {
     const result = joinRequestSchema.parse({
       code: 'k7qx-m2rp',
-      name: ' Joys ',
-      email: 'Joys@Lapzo.COM',
+      name: ' Ana ',
+      email: 'Ana@Acme.COM',
     });
     expect(result.code).toBe('K7QX-M2RP');
-    expect(result.name).toBe('Joys');
-    expect(result.email).toBe('joys@lapzo.com');
+    expect(result.name).toBe('Ana');
+    expect(result.email).toBe('ana@acme.com');
     expect(result.deviceLabel).toBeUndefined();
   });
 });
@@ -359,7 +359,7 @@ describe('joinRequestSchema — 002c AC2', () => {
 // ─── 002c AC3 — join request field validation ─────────────────────────────────
 
 describe('joinRequestSchema — 002c AC3', () => {
-  const validBase = { code: 'K7QX-M2RP', name: 'Joys', email: 'joys@example.com' };
+  const validBase = { code: 'K7QX-M2RP', name: 'Ana', email: 'ana@example.com' };
 
   // Four required-fail tests
   it('002c AC3: name empty string fails', () => {
@@ -404,14 +404,14 @@ describe('joinRequestSchema — 002c AC3', () => {
   });
 
   it('002c AC3: name with trailing newline is trimmed (gate decision 2)', () => {
-    const result = joinRequestSchema.parse({ ...validBase, name: ' Joys\n' });
-    expect(result.name).toBe('Joys');
+    const result = joinRequestSchema.parse({ ...validBase, name: ' Ana\n' });
+    expect(result.name).toBe('Ana');
   });
 
   // Email normalization
   it('002c AC3: email with uppercase and spaces is normalized', () => {
-    const result = joinRequestSchema.parse({ ...validBase, email: '  Joys@Lapzo.COM  ' });
-    expect(result.email).toBe('joys@lapzo.com');
+    const result = joinRequestSchema.parse({ ...validBase, email: '  Ana@Acme.COM  ' });
+    expect(result.email).toBe('ana@acme.com');
   });
 
   it('002c AC3: email of 255 chars after normalization fails', () => {
@@ -426,7 +426,7 @@ describe('joinRequestSchema — 002c AC3', () => {
 
 describe('joinResponseSchema — 002c AC4', () => {
   const validGroup = { id: 'g1', slug: 'my-vault', name: 'My Vault' };
-  const validUser = { id: 'u1', name: 'Joys' };
+  const validUser = { id: 'u1', name: 'Ana' };
   const validDevice = { id: 'd1', label: 'MacBook' };
 
   it('002c AC4: joinResponseSchema without user fails', () => {
@@ -469,7 +469,7 @@ describe('joinResponseSchema — 002c AC4', () => {
         group: validGroup,
         role: 'editor',
         deviceToken: 'tok',
-        user: { id: '', name: 'Joys' },
+        user: { id: '', name: 'Ana' },
         device: validDevice,
       }),
     ).toThrow();
@@ -480,7 +480,7 @@ describe('joinResponseSchema — 002c AC4', () => {
 
 describe('deviceAuthPollResponseSchema — 002c gate decision 3', () => {
   const validGroup = { id: 'g1', slug: 's', name: 'N' };
-  const validUser = { id: 'u1', name: 'Joys' };
+  const validUser = { id: 'u1', name: 'Ana' };
   const validDevice = { id: 'd1', label: 'MacBook' };
 
   it('002c gate3: approved without user fails', () => {
@@ -533,7 +533,7 @@ describe('deviceAuthPollResponseSchema — 002c gate decision 3', () => {
 
 describe('userSchema — 002c key-set', () => {
   it('002c key-set: userSchema parsed keys are exactly [id, name]', () => {
-    const result = userSchema.parse({ id: 'u1', name: 'Joys', extra: 'stripped' });
+    const result = userSchema.parse({ id: 'u1', name: 'Ana', extra: 'stripped' });
     expect(new Set(Object.keys(result))).toEqual(new Set(['id', 'name']));
   });
 });
@@ -551,7 +551,7 @@ describe('joinResponseSchema — 002c key-set no secrets', () => {
       group: { id: 'g1', slug: 's', name: 'N' },
       role: 'owner',
       deviceToken: 'tok',
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'MacBook' },
       password: 'leaked',
       secret: 'leaked',

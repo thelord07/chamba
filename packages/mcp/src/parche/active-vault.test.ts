@@ -81,7 +81,7 @@ async function seedCred(
   const creds = {
     [`${SERVER}|${SLUG}`]: {
       token: TOKEN,
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'laptop' },
       role: 'editor',
       ...(opts.dir ? { dir: opts.dir } : {}),

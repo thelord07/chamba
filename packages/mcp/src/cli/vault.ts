@@ -1298,7 +1298,7 @@ async function runAllowSecret(argv: string[], deps: VaultCliDeps): Promise<void>
 /**
  * Run the vault CLI.
  *
- * @param argv     - Arguments after `vault` (e.g. `['join', 'K7QX-M2RP', '--name', 'Joys']`).
+ * @param argv     - Arguments after `vault` (e.g. `['join', 'K7QX-M2RP', '--name', 'Ana']`).
  * @param deps     - Injectable deps for testing.
  */
 export async function runVaultCli(argv: string[], deps: VaultCliDeps): Promise<void> {

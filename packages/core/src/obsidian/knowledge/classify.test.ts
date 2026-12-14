@@ -14,7 +14,7 @@ import { classifyApply, classifyPlan, listUnclassified } from './classify.js';
 import { readNoteMetadata } from './note-metadata.js';
 
 const PROVENANCE_OPTS = {
-  author: 'Joys',
+  author: 'Ana',
   version: '1.14.0',
   nowIso: '2026-01-01T00:00:00.000Z',
 };
@@ -28,7 +28,7 @@ generar_bases: true
 ---
 # Vocabulario de temas
 
-- \`lms\` — LMS de Lapzo. Alias: plataforma
+- \`lms\` — Plataforma de cursos de Acme. Alias: plataforma
   - \`lms/cursos\` — Cursos y su ciclo de vida.
     - \`lms/cursos/creacion\` — Alta de cursos.
   - \`lms/gamificacion\` — Puntos, insignias, rankings.
@@ -314,7 +314,7 @@ describe('CHAMBA-021 D-Q4 — classifyApply provenance', () => {
     );
 
     const meta = readNoteMetadata(await fs.readFile('/vault/notas/nota.md'), 'notas/nota.md');
-    expect(meta.author).toBe('Joys');
+    expect(meta.author).toBe('Ana');
     expect(meta.agent).toBe('chamba/classify@1.14.0');
     expect(meta.written_at).toBe('2026-01-01T00:00:00.000Z');
     expect(meta.estado).toBe('propuesto');
@@ -355,7 +355,7 @@ describe('CHAMBA-021 D-Q4 — classifyApply provenance', () => {
 
     const updated = await fs.readFile('/vault/notas/humana.md');
     const meta = readNoteMetadata(updated, 'notas/humana.md');
-    expect(meta.clasificado_por).toBe('Joys');
+    expect(meta.clasificado_por).toBe('Ana');
     expect(meta.agent).toBe('chamba/classify@1.14.0');
     expect(meta.author).toBe('Autor Humano'); // untouched
     expect(meta.written_at).toBeUndefined();

@@ -45,7 +45,7 @@ async function setupBoundVault(secretBody: string) {
   const creds = new CredentialsStore(fs, '/home/test');
   await creds.set(SERVER, SLUG, {
     token,
-    user: { id: 'u1', name: 'joys' },
+    user: { id: 'u1', name: 'ana' },
     device: { id: 'dev1', label: 'laptop' },
     role: 'editor',
     dir: VAULT,

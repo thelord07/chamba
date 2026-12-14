@@ -25,7 +25,7 @@ import { readState, writeState } from './state-store.js';
 const VAULT = '/vault';
 const SERVER = 'https://parche.example.com';
 const SLUG = 'test-group';
-const LOCAL_AUTHOR = 'joys';
+const LOCAL_AUTHOR = 'ana';
 
 function makeClock(iso = '2026-10-29T12:00:00Z'): ClockPort {
   return {
@@ -49,7 +49,7 @@ function setupGroup(parche: FakeParche) {
 }
 
 function makeToken(parche: FakeParche, group: ReturnType<FakeParche['seedGroup']>) {
-  const user = { id: 'usr1', name: LOCAL_AUTHOR, email: 'joys@test.com' };
+  const user = { id: 'usr1', name: LOCAL_AUTHOR, email: 'ana@test.com' };
   return parche.addDevice(group.id, { userId: user.id, label: 'laptop', role: 'editor' });
 }
 
@@ -583,7 +583,7 @@ describe('Gate decision 1 — rejoin resets state, no files lost', () => {
       vaultDir: VAULT,
       server: SERVER,
       homedir: '/home/test',
-      joinRequest: { code: 'ABCD-1234', name: 'joys', email: 'joys@test.com' },
+      joinRequest: { code: 'ABCD-1234', name: 'ana', email: 'ana@test.com' },
     });
 
     const state = await readState(fs, VAULT);
@@ -598,8 +598,8 @@ describe('Gate decision 1 — rejoin resets state, no files lost', () => {
     expect(new TextDecoder().decode(await fs.readBytes(`${VAULT}/a.md`))).toBe(
       '# a.md remote version',
     );
-    expect(summary.conflicts).toEqual([{ path: 'a.md', copyPath: 'a (conflicto joys).md' }]);
-    const copyText = await fs.readFile(`${VAULT}/a (conflicto joys).md`);
+    expect(summary.conflicts).toEqual([{ path: 'a.md', copyPath: 'a (conflicto ana).md' }]);
+    const copyText = await fs.readFile(`${VAULT}/a (conflicto ana).md`);
     expect(copyText).toContain('# a.md local version');
     expect(readConflictMeta(copyText)?.conflictOf).toBe('a.md');
 
@@ -610,7 +610,7 @@ describe('Gate decision 1 — rejoin resets state, no files lost', () => {
     const remote = await new ParcheClient(parche, SERVER, cred.token).getChanges(SLUG, 0);
     const remotePaths = remote.changes.map((c) => c.path);
     expect(remotePaths).toContain('local-only.md');
-    expect(remotePaths).toContain('a (conflicto joys).md');
+    expect(remotePaths).toContain('a (conflicto ana).md');
   });
 });
 
@@ -809,7 +809,7 @@ describe('Gate decision 2 — conflict copy dedupe: crash-then-retry leaves one 
     });
 
     // Pre-create a copy from a DIFFERENT author (alice) — should NOT be reused
-    // LOCAL_AUTHOR is 'joys', so the copy would be named 'a (conflicto joys)...'
+    // LOCAL_AUTHOR is 'ana', so the copy would be named 'a (conflicto ana)...'
     // A copy from 'alice' has prefix 'a (conflicto alice)'
     const fakeLocalText = '# Local'; // same content, but different author in filename
     const withFm = (await import('./conflict.js')).addConflictFrontmatter(fakeLocalText, {
@@ -821,11 +821,11 @@ describe('Gate decision 2 — conflict copy dedupe: crash-then-retry leaves one 
     const deps = { fs, http: parche, hash, clock: makeClock() };
     const summary = await syncOnce(deps, makeSyncOpts(token));
 
-    // Must create a NEW copy (for 'joys'), not reuse the alice copy
+    // Must create a NEW copy (for 'ana'), not reuse the alice copy
     expect(summary.conflicts).toHaveLength(1);
     const entries = await fs.readDir(VAULT);
     const conflictFiles = entries.filter((e) => e.name.includes('conflicto'));
-    // Both the alice copy and the new joys copy must exist
+    // Both the alice copy and the new ana copy must exist
     expect(conflictFiles.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -870,7 +870,7 @@ describe('Gate decision 2 — conflict copy dedupe: crash-then-retry leaves one 
       conflictBase: baseHash,
     });
     await fs.mkdir(`${VAULT}/sub`);
-    await fs.writeBytes(`${VAULT}/sub/a (conflicto joys).md`, new TextEncoder().encode(withFm));
+    await fs.writeBytes(`${VAULT}/sub/a (conflicto ana).md`, new TextEncoder().encode(withFm));
 
     const deps = { fs, http: parche, hash, clock: makeClock() };
     const summary = await syncOnce(deps, makeSyncOpts(token));
@@ -922,7 +922,7 @@ describe('Gate decision 2 — conflict copy dedupe: crash-then-retry leaves one 
       conflictOf: 'b.md', // different conflict_of!
       conflictBase: baseHash,
     });
-    await fs.writeBytes(`${VAULT}/a (conflicto joys).md`, new TextEncoder().encode(withFm));
+    await fs.writeBytes(`${VAULT}/a (conflicto ana).md`, new TextEncoder().encode(withFm));
 
     const deps = { fs, http: parche, hash, clock: makeClock() };
     const summary = await syncOnce(deps, makeSyncOpts(token));
@@ -1312,7 +1312,7 @@ describe('joinOnce — PARCHE-009: custom vaultDir persisted in credential', () 
         vaultDir: '/custom/vault',
         server: SERVER,
         homedir,
-        joinRequest: { code: 'ZZZZ-1111', name: 'Joys', email: 'j@x.dev' },
+        joinRequest: { code: 'ZZZZ-1111', name: 'Ana', email: 'j@x.dev' },
         skipInitialSync: true,
       },
     );
@@ -1340,7 +1340,7 @@ describe('joinOnce — PARCHE-009: custom vaultDir persisted in credential', () 
       {
         server: SERVER,
         homedir,
-        joinRequest: { code: 'WWWW-2222', name: 'Joys', email: 'j@x.dev' },
+        joinRequest: { code: 'WWWW-2222', name: 'Ana', email: 'j@x.dev' },
         skipInitialSync: true,
       },
     );
@@ -1364,7 +1364,7 @@ describe('joinOnce — PARCHE-009: custom vaultDir persisted in credential', () 
       {
         server: SERVER,
         homedir,
-        joinRequest: { code: 'XXXX-3333', name: 'Joys', email: 'j@x.dev' },
+        joinRequest: { code: 'XXXX-3333', name: 'Ana', email: 'j@x.dev' },
         skipInitialSync: true,
       },
     );
@@ -2074,19 +2074,19 @@ describe('CHAMBA-014 — parcheNetworkErrorMessage', () => {
     const { parcheNetworkErrorMessage } = await import('./messages.js');
 
     const err = new ParcheNetworkError({
-      url: 'https://parche.chamba.tools/api/g/cya/push?token=pch_TESTSECRET999',
+      url: 'https://parche.chamba.tools/api/g/equipo-a/push?token=pch_TESTSECRET999',
       attempts: 3,
       code: 'UND_ERR_CONNECT_TIMEOUT',
       shortMessage: 'connect timeout',
     });
 
-    const msg = parcheNetworkErrorMessage(err, { slug: 'cya' });
+    const msg = parcheNetworkErrorMessage(err, { slug: 'equipo-a' });
 
     // Exact format check (§4.3)
     expect(msg).toBe(
       'parche: no se pudo conectar a parche.chamba.tools tras 3 intentos ' +
         '(UND_ERR_CONNECT_TIMEOUT: connect timeout). ' +
-        'Lo ya subido queda guardado; vuelve a correr `npx @chamba/mcp vault sync cya`.',
+        'Lo ya subido queda guardado; vuelve a correr `npx @chamba/mcp vault sync equipo-a`.',
     );
 
     // No secrets
