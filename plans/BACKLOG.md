@@ -229,6 +229,7 @@ Encontrado dogfooding en **finalis**. El check "Git repo" corría `git rev-parse
 - ✅ **1.17.0** — CHAMBA-022: tarea viva en el vault y cierre con evidencia real (`chamba_task`: open/update/scope_change/evidence/verify/close/get; `verify` ejecuta `repos.<n>.verify`; compuerta de cierre).
 - ✅ **1.18.0** — CHAMBA-026: un solo agente por defecto, delegación solo con razón con nombre (`kind='delegation'` en métricas), reviewer con rutas; CHAMBA-029: CLAUDE.md al día.
 - ✅ **1.19.0** — CHAMBA-030: modelos 5.5 por defecto (opus/sonnet/haiku 5.5) y config que falla por partes; CHAMBA-031: `config set` sobre config parcial, Haiku 4.5 sin effort; CHAMBA-032: `verify` solo con los repos de la tarea, subtareas `###` en el revisor.
+- ✅ **1.20.0** — CHAMBA-028: preguntas de aclaración por domi (config `domi` opt-in, `chamba_task action='question'`, `## Preguntas` en el documento de tarea, evento `question` en métricas, aviso de cierre).
 
 ## Orden sugerido (lo que sigue)
 1. ✅ **1.0.0** — Tier 3 completo. Pulido y estabilización: superficie de tools revisada, docs

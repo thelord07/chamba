@@ -108,7 +108,7 @@ describe('routeAnswerGuard', () => {
       needsUser: true,
       route: 'substantial',
       reason:
-        'Cowork no puede bajar la ruta de risky a substantial: queda como recomendación y decide Joys',
+        'Cowork no puede bajar la ruta de risky a substantial: queda como recomendación y decide el usuario',
     });
     expect(routeAnswerGuard('risky', 'small').allowed).toBe(false);
   });

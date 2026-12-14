@@ -99,7 +99,9 @@ export function buildQuestionMessage(input: {
   // never a hardcoded Q1 that the reply parser would then reject as unknown.
   const example = ids.map((id) => `\`${id}: <opción o texto>\``).join(', ');
   lines.push(`- una línea por pregunta: ${example};`);
-  lines.push('- notas libres debajo, si hace falta. No se ejecutan: chamba se las muestra a Joys.');
+  lines.push(
+    '- notas libres debajo, si hace falta. No se ejecutan: chamba se las muestra al usuario.',
+  );
   return { subject: `${input.workItem} ${subjectIds(ids)}`.trim(), body: lines.join('\n') };
 }
 
@@ -197,7 +199,7 @@ export function routeAnswerGuard(current: Route, answer: string): RouteAnswerGua
       allowed: false,
       needsUser: true,
       route,
-      reason: `Cowork no puede bajar la ruta de risky a ${route}: queda como recomendación y decide Joys`,
+      reason: `Cowork no puede bajar la ruta de risky a ${route}: queda como recomendación y decide el usuario`,
     };
   }
   return { allowed: true, route };
@@ -232,7 +234,7 @@ export function buildCloseNotice(input: {
   );
   lines.push('');
   lines.push(
-    'Si quieres pedir cambios, responde con un mensaje normal: chamba se lo muestra a Joys y no lo aplica sola.',
+    'Si quieres pedir cambios, responde con un mensaje normal: chamba se lo muestra al usuario y no lo aplica sola.',
   );
   return { subject: `${input.workItem} cerrado`, body: lines.join('\n') };
 }

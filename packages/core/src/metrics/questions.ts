@@ -2,7 +2,7 @@
  * metrics/questions.ts — CHAMBA-028
  *
  * Questions asked at the clarification gate, aggregated per ticket: how many,
- * who answered (Cowork through domi, or Joys in the console) and how long it
+ * who answered (Cowork through domi, or the user in the console) and how long it
  * took. Pure logic, no Node APIs. Closed enums and numbers only — never the
  * text of a question or an answer (rule §3.3 of CHAMBA-020).
  */

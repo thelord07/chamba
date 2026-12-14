@@ -133,7 +133,7 @@ export const domiConfigSchema = z
     closeNotice: z.boolean().default(false),
     /** Minutes to wait for Cowork before showing the normal console dialog. */
     questionTimeoutMin: z.number().int().min(1).max(240).default(15),
-    /** Ask Cowork's opinion on approvals only Joys can give (opinion only, never a decision). */
+    /** Ask Cowork's opinion on approvals only the user can give (opinion only, never a decision). */
     adviseOnApprovals: z.boolean().default(false),
   })
   .strict();

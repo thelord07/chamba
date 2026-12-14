@@ -1,5 +1,12 @@
 # @chamba/adapters
 
+## 1.20.0
+
+### Patch Changes
+
+- Updated dependencies [af163da]
+  - @chamba/core@1.20.0
+
 ## 1.19.0
 
 ### Patch Changes
