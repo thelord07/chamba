@@ -35,11 +35,14 @@ export type {
   ConfigDrop,
   ConfigFile,
   ConfigLayerParseResult,
+  DomiConfig,
   ParseResult,
   VerifyCommandConfig,
 } from './config/schema.js';
 export {
   configFileSchema,
+  DEFAULT_DOMI_CONFIG,
+  domiConfigSchema,
   parseChambaConfig,
   parseChambaConfigLayer,
   verifyCommandSchema,
@@ -108,6 +111,8 @@ export type {
   PhasesReport,
 } from './metrics/phase-summary.js';
 export { renderPhasesTable, summarizePhases } from './metrics/phase-summary.js';
+export type { QuestionsRecord } from './metrics/questions.js';
+export { applyQuestion, emptyQuestions } from './metrics/questions.js';
 // Metrics — task metrics (CHAMBA-020)
 export type {
   InflightMetric,
@@ -407,6 +412,28 @@ export { evaluateCloseGate } from './tasks/close-gate.js';
 // Tasks — live task documents + close gate + verify evidence (CHAMBA-022)
 export { assignAcIds } from './tasks/criteria.js';
 export type {
+  CoworkReply,
+  DomiMessage,
+  ParseCoworkReplyResult,
+  QuestionAnswerer,
+  QuestionChannel,
+  QuestionFallback,
+  QuestionItem,
+  QuestionKind,
+  RouteAnswerGuardResult,
+} from './tasks/domi-questions.js';
+export {
+  buildCloseNotice,
+  buildQuestionMessage,
+  parseCoworkReply,
+  QUESTION_ANSWERERS,
+  QUESTION_CHANNELS,
+  QUESTION_FALLBACKS,
+  QUESTION_ID_RE,
+  QUESTION_KINDS,
+  routeAnswerGuard,
+} from './tasks/domi-questions.js';
+export type {
   EvidenceBudgetLimits,
   EvidenceBudgetPlan,
   EvidenceFileInput,
@@ -427,6 +454,7 @@ export type {
   ChecklistItem,
   EvidenceRef,
   ParseTaskDocResult,
+  QuestionEntry,
   ScopeChangeEntry,
   TaskDoc,
   TaskEstado,

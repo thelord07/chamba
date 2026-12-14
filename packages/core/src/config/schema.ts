@@ -121,6 +121,29 @@ export const worktreeConfigSchema = z
 const vaultConfigSchema = z.object({ syncEvidence: z.boolean().default(false) }).strict();
 
 /**
+ * The `domi` block (CHAMBA-028): whether chamba sends its clarification
+ * questions and a close notice to Cowork through domi. Everything is off by
+ * default; nothing here is a secret (the trigger id lives in `.domi/config.json`).
+ */
+export const domiConfigSchema = z
+  .object({
+    /** Send the clarification gate's questions to Cowork. */
+    questions: z.boolean().default(false),
+    /** Send Cowork a notice (paths only) after `chamba_task close`. */
+    closeNotice: z.boolean().default(false),
+    /** Minutes to wait for Cowork before showing the normal console dialog. */
+    questionTimeoutMin: z.number().int().min(1).max(240).default(15),
+    /** Ask Cowork's opinion on approvals only Joys can give (opinion only, never a decision). */
+    adviseOnApprovals: z.boolean().default(false),
+  })
+  .strict();
+
+export type DomiConfig = z.infer<typeof domiConfigSchema>;
+
+/** The `domi` block with every default applied (all off, 15 min). */
+export const DEFAULT_DOMI_CONFIG: DomiConfig = domiConfigSchema.parse({});
+
+/**
  * What a config file on disk may contain. `defaults`/`overrides` are optional
  * and partial per role; `worktrees` is the optional multi-repo worktree policy.
  * Unknown roles, unknown models and unknown keys are rejected with clear messages.
@@ -141,6 +164,8 @@ export const configFileSchema = z
      * Setting it `true` opts into syncing the images too.
      */
     vault: vaultConfigSchema.optional(),
+    /** CHAMBA-028: questions and close notice through domi (all off by default). */
+    domi: domiConfigSchema.optional(),
   })
   .strict();
 
@@ -179,6 +204,7 @@ const configShellSchema = z
     worktrees: z.unknown().optional(),
     repos: sectionRecordSchema.optional(),
     vault: z.unknown().optional(),
+    domi: z.unknown().optional(),
   })
   .strict();
 
@@ -190,7 +216,7 @@ function formatIssues(issues: z.ZodIssue[]): string {
 
 /**
  * Validate a config layer part by part (CHAMBA-030). A broken role, repo,
- * `worktrees` or `vault` block is dropped on its own and reported in
+ * `worktrees`, `vault` or `domi` block is dropped on its own and reported in
  * `dropped`; the rest of the file still applies. Never throws.
  *
  * Writes keep using the strict `parseChambaConfig`: a file chamba writes must
@@ -247,6 +273,7 @@ export function parseChambaConfigLayer(raw: unknown): ConfigLayerParseResult {
   for (const [block, schema] of [
     ['worktrees', worktreeConfigSchema],
     ['vault', vaultConfigSchema],
+    ['domi', domiConfigSchema],
   ] as const) {
     const value = layer[block];
     if (value === undefined) continue;

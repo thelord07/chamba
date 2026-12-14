@@ -100,3 +100,33 @@ describe('parseChambaConfigLayer', () => {
     if (r.status === 'invalid') expect(r.error).toContain(needle);
   });
 });
+
+describe('domi block (CHAMBA-028)', () => {
+  it('is off by default with a 15 min timeout', () => {
+    const r = applied({ version: 1, domi: {} });
+    expect(r.file.domi).toEqual({
+      questions: false,
+      closeNotice: false,
+      questionTimeoutMin: 15,
+      adviseOnApprovals: false,
+    });
+  });
+
+  it('a broken domi block is dropped on its own; the rest still applies', () => {
+    const r = applied({
+      version: 1,
+      domi: { questions: 'yes', questionTimeoutMin: 0 },
+      repos: { x: { verify: [TEST_CMD] } },
+    });
+    expect(r.status).toBe('partial');
+    expect(r.dropped.map((d) => d.path)).toEqual(['domi']);
+    expect(r.file.domi).toBeUndefined();
+    expect(r.file.repos?.x?.verify).toHaveLength(1);
+  });
+
+  it('an unknown key inside domi is a drop of the block, not of the layer', () => {
+    const r = applied({ version: 1, domi: { questions: true, autoApprove: true } });
+    expect(r.status).toBe('partial');
+    expect(r.dropped[0]?.path).toBe('domi');
+  });
+});

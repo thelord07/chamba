@@ -7,6 +7,7 @@
  */
 
 import type { DelegationsRecord } from './delegations.js';
+import type { QuestionsRecord } from './questions.js';
 import type { HumanWaitReason, HumanWaitsRecord, Phase, PhasesMap } from './task-phases.js';
 
 export type QaResult = 'pass' | 'fail' | 'skipped';
@@ -59,6 +60,11 @@ export interface TaskMetric {
    */
   delegations?: DelegationsRecord;
   /**
+   * CHAMBA-028 — questions asked at the gate (count, who answered, latency;
+   * never text). Only written when at least one question was answered.
+   */
+  questions?: QuestionsRecord;
+  /**
    * CHAMBA-022 (O5 — owner decision): `'measured'` cuando `testsPassed`/
    * `delivered` vienen de `chamba_task close` (dato real); `'agent-reported'`
    * cuando no hubo `close` previo y se aceptan los booleanos que declaró el
@@ -90,6 +96,8 @@ export interface InflightMetric {
   humanWaits?: HumanWaitsRecord;
   /** CHAMBA-026 — opcional, por retrocompatibilidad con inflights de 1.17.x. */
   delegations?: DelegationsRecord;
+  /** CHAMBA-028 — optional: questions answered so far. */
+  questions?: QuestionsRecord;
   activePhase?: { phase: Phase; startedAt: string };
   activeHumanWait?: { reason: HumanWaitReason; startedAt: string };
   /**

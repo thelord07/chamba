@@ -158,3 +158,16 @@ describe('cursor-extras copy-assets — delegation-by-reason keywords (CHAMBA-02
     expect(readCopy('reviewer')).toContain('## Inputs');
   });
 });
+
+describe('copy-assets — domi in the orchestrator commands (CHAMBA-028)', () => {
+  const commandPath = (base: string, name: string) =>
+    fileURLToPath(new URL(`${base}/commands/${name}.md`, import.meta.url));
+  for (const name of ['ticket', 'orq'] as const) {
+    it(`${name}.md is byte-identical to the claude-extras source and carries the domi rules`, () => {
+      const copy = readFileSync(commandPath('../assets', name), 'utf8');
+      expect(copy).toBe(readFileSync(commandPath('../../claude-extras/assets', name), 'utf8'));
+      expect(copy).toContain('domi_send');
+      expect(copy).toMatch(/never decides/);
+    });
+  }
+});

@@ -28,11 +28,13 @@ import type {
   MetricSource,
   Phase,
   QaResult,
+  QuestionAnswerer,
   TaskMetric,
 } from '@chamba/core';
 import {
   applyDelegation,
   applyPhaseEvent,
+  applyQuestion,
   closeOpenSpans,
   DELEGATION_AGENTS,
   DELEGATION_REASONS,
@@ -42,6 +44,7 @@ import {
   findGitRoot,
   HUMAN_WAIT_REASONS,
   PHASES,
+  QUESTION_ANSWERERS,
   serializeTaskMetric,
   WORK_ITEM_REGEX,
 } from '@chamba/core';
@@ -68,9 +71,10 @@ const TOOL_NAME = 'chamba_task_metrics';
 const DESCRIPTION =
   'Registra métricas de progreso para un ticket (sin texto libre, sin secretos). ' +
   'Acciones: start (inicia el seguimiento, abre la fase context), event ' +
-  '(planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation), ' +
+  '(planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation|question), ' +
   'end (cierra y persiste la métrica). `phase`, `reason` y `agent` son enums cerrados. ' +
   'Cada delegación (CHAMBA-026) se registra con kind="delegation", agent y reason. ' +
+  'Cada pregunta respondida (CHAMBA-028) se registra con kind="question", answeredBy (cowork|joys) y latencyMs — nunca su texto. ' +
   'Los datos se guardan en <wsRoot>/.chamba/metrics/tasks.jsonl. ' +
   'chamba no ve tokens; usa este tool en cada hito del flujo /ticket o /orq. ' +
   'Toda respuesta exitosa incluye `elapsed` (transcurrido desde el start de métricas) cuando hay seguimiento activo.';
@@ -94,9 +98,16 @@ const eventKindSchema = z.enum([
   'human_wait_start',
   'human_wait_end',
   'delegation',
+  'question',
 ]);
 const phaseSchema = z.enum(PHASES);
 const delegationAgentSchema = z.enum(DELEGATION_AGENTS);
+const answeredBySchema = z.enum(QUESTION_ANSWERERS);
+const latencyMsSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(7 * 24 * 60 * 60 * 1000);
 // B1/R7: `reason` tiene doble significado — motivo de pausa humana O razón de
 // delegación (CHAMBA-026). El schema REGISTRADO y el interno comparten esta
 // unión; la discriminación real por `kind` vive en el `superRefine` de
@@ -133,8 +144,40 @@ const eventInputSchema = z
     phase: phaseSchema.optional(),
     reason: reasonSchema.optional(),
     agent: delegationAgentSchema.optional(),
+    answeredBy: answeredBySchema.optional(),
+    latencyMs: latencyMsSchema.optional(),
   })
   .superRefine((value, ctx) => {
+    // CHAMBA-028: a question carries who answered and the latency, nothing else.
+    if (value.kind === 'question') {
+      if (!value.answeredBy) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"answeredBy" es requerido para kind="question".',
+          path: ['answeredBy'],
+        });
+      }
+      if (value.latencyMs === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"latencyMs" es requerido para kind="question".',
+          path: ['latencyMs'],
+        });
+      }
+      if (value.phase !== undefined || value.reason !== undefined || value.agent !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '"phase"/"reason"/"agent" no aplican a kind="question".',
+          path: ['kind'],
+        });
+      }
+    } else if (value.answeredBy !== undefined || value.latencyMs !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: '"answeredBy"/"latencyMs" solo aplican a kind="question".',
+        path: ['kind'],
+      });
+    }
     if ((PHASE_EVENT_KINDS as readonly string[]).includes(value.kind)) {
       if (!value.phase) {
         ctx.addIssue({
@@ -323,7 +366,7 @@ export function registerTaskMetrics(server: McpServer, logger: Logger, services:
           kind: eventKindSchema
             .optional()
             .describe(
-              '[event] planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation.',
+              '[event] planReview|verify|escalation|override|phase_start|phase_end|human_wait_start|human_wait_end|delegation|question.',
             ),
           toRoute: routeSchema.optional().describe('[event/escalation] Nueva ruta al escalar.'),
           phase: phaseSchema
@@ -337,6 +380,12 @@ export function registerTaskMetrics(server: McpServer, logger: Logger, services:
           agent: delegationAgentSchema
             .optional()
             .describe('[event/delegation] Agente al que se delegó (enum cerrado del roster).'),
+          answeredBy: answeredBySchema
+            .optional()
+            .describe('[event/question] Quién respondió: cowork (por domi) o joys (consola).'),
+          latencyMs: latencyMsSchema
+            .optional()
+            .describe('[event/question] Milisegundos entre la pregunta y la respuesta.'),
           testsPassed: z.boolean().optional().describe('[end] ¿Pasaron todos los tests?'),
           qaResult: z
             .enum(['pass', 'fail', 'skipped'])
@@ -531,6 +580,12 @@ async function handleEvent(
         reason: input.reason as DelegationReason,
       });
       break;
+    case 'question':
+      inflight.questions = applyQuestion(inflight.questions, {
+        answeredBy: input.answeredBy as QuestionAnswerer,
+        latencyMs: input.latencyMs ?? 0,
+      });
+      break;
   }
 
   await writeInflight(services, wsRoot, inflight);
@@ -635,6 +690,10 @@ async function handleEnd(
     // escribe SIEMPRE, incluido count: 0: "cero delegaciones medidas" tiene
     // que distinguirse de "línea anterior a 1.18.0 sin el campo".
     delegations: inflight.delegations ?? emptyDelegations(),
+    // CHAMBA-028: solo si hubo preguntas respondidas.
+    ...(inflight.questions && inflight.questions.count > 0
+      ? { questions: inflight.questions }
+      : {}),
     // AC-7: solo si no están vacíos.
     ...(Object.keys(closed.phases).length > 0 ? { phases: closed.phases } : {}),
     ...(closed.humanWaits.count > 0 ? { humanWaits: closed.humanWaits } : {}),

@@ -145,8 +145,8 @@ el directorio de logs y los worktrees.
 | `chamba_create_worktrees` | `{ ticket, repos?, workItem? }` | Worktrees multi-repo para un ticket (por config); conserva ramas |
 | `chamba_cleanup_worktrees` | `{ ticket, repos? }` | Borra los worktrees del ticket, **conserva todas las ramas** |
 | `chamba_classify_task` | `{ task, repos?, planText?, acceptanceCriteria?, knownRepos? }` | Clasifica una tarea en una de 4 rutas (trivial, small, substantial, risky) con heurísticas deterministas — sin LLM. Señales: términos de riesgo (auth, DB, pagos, crypto, PII, prod, secrets), completitud del ticket, repos involucrados, trivialidad. Devuelve `{ route, reasons (≤5, en español), signals, confidence, overridable }`. Potencia `/ticket` y `/orq` |
-| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Registra métricas de progreso de tareas sin guardar texto del ticket ni secretos. `start` inicia el tracking (abre la fase `context`); `event` registra un hito (`planReview`, `verify`, `escalation`, `override`) un límite de fase/pausa (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`) o el lanzamiento de un subagente (`delegation`, con `agent` y `reason` de enums cerrados); `end` cierra y agrega una línea a `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Cada respuesta exitosa incluye `elapsed` (tiempo desde `start`). Lock in-process; chamba nunca ve tokens |
-| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Mantiene un documento de tarea vivo en el vault (CHAMBA-022) y bloquea `close` sin evidencia real. `open` lo crea (idempotente, se omite en ruta `trivial`); `update` edita progreso/checklist/estado de AC (nunca el texto del AC); `scope_change` es la única vía para agregar/reabrir/descartar un criterio; `evidence` copia salida de QA dentro de un presupuesto; `verify` corre los comandos configurados del repo vía `ProcessPort.run` (nunca un string de shell) y registra exit codes + salida redactada; `close` rechaza cerrar sin evidencia real (o un `partial` explícito, aprobado por el usuario); `get` devuelve el documento + siguiente paso + estado de la compuerta para `/ticket resume`. Cada respuesta exitosa incluye `elapsed` cuando el ticket tiene métricas en vuelo |
+| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Registra métricas de progreso de tareas sin guardar texto del ticket ni secretos. `start` inicia el tracking (abre la fase `context`); `event` registra un hito (`planReview`, `verify`, `escalation`, `override`) un límite de fase/pausa (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`) o el lanzamiento de un subagente (`delegation`, con `agent` y `reason` de enums cerrados), o una pregunta respondida (`question`, con `answeredBy` `cowork`\|`joys` y `latencyMs` — nunca el texto); `end` cierra y agrega una línea a `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Cada respuesta exitosa incluye `elapsed` (tiempo desde `start`). Lock in-process; chamba nunca ve tokens |
+| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get'\|'question', workItem, … }` | Mantiene un documento de tarea vivo en el vault (CHAMBA-022) y bloquea `close` sin evidencia real. `open` lo crea (idempotente, se omite en ruta `trivial`); `update` edita progreso/checklist/estado de AC (nunca el texto del AC); `scope_change` es la única vía para agregar/reabrir/descartar un criterio; `evidence` copia salida de QA dentro de un presupuesto; `verify` corre los comandos configurados del repo vía `ProcessPort.run` (nunca un string de shell) y registra exit codes + salida redactada; `close` rechaza cerrar sin evidencia real (o un `partial` explícito, aprobado por el usuario); `get` devuelve el documento + siguiente paso + estado de la compuerta para `/ticket resume`; `question` (CHAMBA-028) registra las preguntas del gate y sus respuestas, y valida la respuesta de Cowork por domi (ver **Preguntas por domi**). `open`/`get` devuelven el estado de `domi` y `close` un aviso para Cowork cuando está activo. Cada respuesta exitosa incluye `elapsed` cuando el ticket tiene métricas en vuelo |
 | `chamba_create_worktree` / `chamba_create_worktrees` | `{ …, workItem? }` | `workItem` opcional (CHAMBA-024): atribuye el tiempo de git del propio tool a `phases.setup.toolMs` de esa tarea en `chamba_task_metrics`. Best-effort — nunca cambia el resultado del tool ni lo hace fallar. |
 
 ## Cómo funciona
@@ -236,6 +236,9 @@ línea, ambos ausentes en líneas escritas antes de 1.16.0 (el CLI las reporta c
   `independent_verifier` (solo en risky) o `cheaper_model`. `agent` es uno de `planner`,
   `implementer`, `tester`, `reviewer`, `qa`, `diagnostician`. Los prompts ya no emiten
   `plan_review` como fase; sigue en el enum para que las líneas viejas se lean bien.
+- `questions: { count, byAnsweredBy, totalLatencyMs, maxLatencyMs }` (CHAMBA-028) —
+  solo en líneas donde se respondió al menos una pregunta del gate: quién respondió
+  (`cowork` por domi o `joys` en la consola) y cuánto tardó. Nunca el texto.
 
 ```bash
 npx @chamba/mcp metrics                         # tabla por ruta, separada por source (ticket / orq) + total
@@ -364,6 +367,35 @@ sync en **ambas** direcciones — nunca se pulean, nunca se bajan, y nunca se le
 emite un tombstone solo por estar ausentes del snapshot local — así que un enlace a
 una captura en un AC **no va a resolver para el resto del equipo** hasta que alguien
 sincronice con `syncEvidence: true`.
+
+**Preguntas por domi (CHAMBA-028).** Si usas domi
+para conectar Claude Code con una tarea de Cowork, `/ticket` puede enviarle a Cowork las
+preguntas del gate de aclaración en vez de solo preguntarte en la consola, y avisarle
+cuando un ticket se cierra. Está apagado hasta que lo enciendas, en cualquiera de las
+dos capas de config:
+
+```json
+{ "version": 1, "domi": { "questions": true, "closeNotice": true, "questionTimeoutMin": 15, "adviseOnApprovals": false } }
+```
+
+Solo entra en juego cuando la sesión tiene las tools de domi **y**
+`<wsRoot>/.domi/config.json` tiene `cowork.trigger_id` (chamba comprueba que exista; nunca
+lo devuelve en un resultado). `chamba_task(action='question')` registra cada lote
+(`stage='ask'`, que devuelve el mensaje para `domi_send`; las rutas de contexto deben
+estar dentro del workspace, la única carpeta que ve Cowork — una ruta en `/tmp` se
+rechaza y no se envía nada) y cada respuesta
+(`stage='answer'`): la de Cowork se aplica solo si viene `from: cowork`, responde al
+archivo de la pregunta y usa el formato `Q<n>: <respuesta>`; lo demás vuelve como
+`extras` — se te muestra, nunca se ejecuta. Gana la primera respuesta (la tuya en la
+consola o la de Cowork); una posterior se anota como ignorada. Cowork no puede bajar la
+ruta de `risky`, y las aprobaciones (confirmación `risky`, `needs-approval`, pasos
+destructivos), el login de QA y la revisión final siguen siendo tuyas — con
+`adviseOnApprovals: true` Cowork solo puede opinar. Sin respuesta pasados
+`questionTimeoutMin` minutos vuelve el diálogo normal de la consola. Cada respuesta
+queda en el documento de tarea (`## Preguntas`, quién respondió y cuándo) y como métrica
+`question` (quién respondió + latencia, nunca el texto). Con `closeNotice`, `close`
+devuelve un aviso (solo rutas: documento de tarea, evidencia, ids de AC pendientes) para
+Cowork.
 
 **Limitaciones conocidas** (documentadas, no resueltas aquí): el lock del documento
 de tarea es solo in-process, y el reindex del vault no está serializado entre tools

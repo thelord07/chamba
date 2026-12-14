@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  controlledBlocksDigestInput,
   parseTaskDoc,
   renderTaskDoc,
   type TaskDoc,
@@ -185,5 +186,63 @@ describe('renderTaskDoc / parseTaskDoc — round trip', () => {
   it('fails clearly when work_item is missing', () => {
     const result = parseTaskDoc('# sin frontmatter\n');
     expect('error' in result).toBe(true);
+  });
+});
+
+describe('questions block (CHAMBA-028)', () => {
+  it('round-trips questions with answeredBy, fallback and ignored answers', () => {
+    const doc: TaskDoc = {
+      ...fullDoc(),
+      questions: [
+        {
+          id: 'Q1',
+          kind: 'route',
+          channel: 'domi',
+          askedAt: '2026-12-13T18:30:00.000Z',
+          domiFile: '20261213T183000000Z-q1.md',
+          text: '¿Ruta? — risky o substantial',
+          answer: 'risky',
+          answeredBy: 'cowork',
+          answeredAt: '2026-12-13T18:37:00.000Z',
+          ignored: [{ by: 'joys', at: '2026-12-13T18:38:00.000Z' }],
+        },
+        {
+          id: 'Q2',
+          kind: 'clarification',
+          channel: 'domi',
+          askedAt: '2026-12-13T18:30:00.000Z',
+          text: '¿Timeout?',
+          answer: '15 min',
+          answeredBy: 'joys',
+          answeredAt: '2026-12-13T18:50:00.000Z',
+          fallback: 'timeout',
+        },
+        {
+          id: 'Q3',
+          kind: 'clarification',
+          channel: 'console',
+          askedAt: '2026-12-13T18:30:00.000Z',
+          text: 'sin respuesta todavía',
+        },
+      ],
+    };
+    const md = renderTaskDoc(doc, { date: '2026-12-13' });
+    expect(md).toContain('## Preguntas');
+    const parsed = parseTaskDoc(md);
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect(parsed.doc.questions).toEqual(doc.questions);
+  });
+
+  it('a document without questions keeps its shape and its digest input', () => {
+    const doc = fullDoc();
+    const md = renderTaskDoc(doc, { date: '2026-12-13' });
+    expect(md).not.toContain('## Preguntas');
+    expect(md).not.toContain('chamba:task:questions');
+    const parsed = parseTaskDoc(md);
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect(parsed.doc.questions).toBeUndefined();
+    expect(controlledBlocksDigestInput({ ...doc, questions: [] })).toBe(
+      controlledBlocksDigestInput(doc),
+    );
   });
 });
