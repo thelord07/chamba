@@ -1,5 +1,12 @@
 # @chamba/cursor-extras
 
+## 1.20.1
+
+### Patch Changes
+
+- @chamba/adapters@1.20.1
+- @chamba/core@1.20.1
+
 ## 1.20.0
 
 ### Minor Changes

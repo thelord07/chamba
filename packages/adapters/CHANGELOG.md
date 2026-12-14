@@ -1,5 +1,11 @@
 # @chamba/adapters
 
+## 1.20.1
+
+### Patch Changes
+
+- @chamba/core@1.20.1
+
 ## 1.20.0
 
 ### Patch Changes
