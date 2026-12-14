@@ -28,7 +28,7 @@ generar_bases: true
 ---
 # Vocabulario de temas
 
-- \`lms\` — LMS de Lapzo. Alias: plataforma
+- \`lms\` — Plataforma de cursos de Acme. Alias: plataforma
   - \`lms/cursos\` — Cursos y su ciclo de vida.
     - \`lms/cursos/creacion\` — Alta de cursos.
   - \`lms/gamificacion\` — Puntos, insignias, rankings.

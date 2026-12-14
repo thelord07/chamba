@@ -1,6 +1,6 @@
 ---
 title: "lms"
-description: "LMS de Lapzo"
+description: "Plataforma de cursos de Acme"
 aliases: ["plataforma"]
 source: chamba
 generated: true
@@ -10,7 +10,7 @@ generated: true
 
 # lms
 
-LMS de Lapzo
+Plataforma de cursos de Acme
 
 [← Índice raíz](../INDEX.md)
 

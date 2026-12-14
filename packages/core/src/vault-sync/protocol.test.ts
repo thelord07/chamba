@@ -347,11 +347,11 @@ describe('joinRequestSchema — 002c AC2', () => {
     const result = joinRequestSchema.parse({
       code: 'k7qx-m2rp',
       name: ' Joys ',
-      email: 'Joys@Lapzo.COM',
+      email: 'Joys@Acme.COM',
     });
     expect(result.code).toBe('K7QX-M2RP');
     expect(result.name).toBe('Joys');
-    expect(result.email).toBe('joys@lapzo.com');
+    expect(result.email).toBe('joys@acme.com');
     expect(result.deviceLabel).toBeUndefined();
   });
 });
@@ -410,8 +410,8 @@ describe('joinRequestSchema — 002c AC3', () => {
 
   // Email normalization
   it('002c AC3: email with uppercase and spaces is normalized', () => {
-    const result = joinRequestSchema.parse({ ...validBase, email: '  Joys@Lapzo.COM  ' });
-    expect(result.email).toBe('joys@lapzo.com');
+    const result = joinRequestSchema.parse({ ...validBase, email: '  Joys@Acme.COM  ' });
+    expect(result.email).toBe('joys@acme.com');
   });
 
   it('002c AC3: email of 255 chars after normalization fails', () => {

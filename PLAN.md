@@ -42,7 +42,7 @@
 
 **De dónde viene el nombre.** "Chamba" es la palabra coloquial latina para *trabajo*. El nombre es personalidad LATAM intencional como punto diferenciador frente a las herramientas gringas.
 
-**Inspirado por** byo-coding-agent (BettaTech) en lo conceptual, lapzo-tools en el patrón MCP. No reemplaza a ninguno; añade un conjunto de capacidades de orquestación que hoy no existen empaquetadas de esta forma.
+**Inspirado por** byo-coding-agent (BettaTech) en lo conceptual. No lo reemplaza; añade un conjunto de capacidades de orquestación que hoy no existen empaquetadas de esta forma.
 
 **Por qué construirlo así (y no como harness propio):**
 
@@ -638,7 +638,7 @@ cat ~/.claude.json | grep chamba  # debe estar el server registrado
   - **Sección "Use chamba from your editor"** con configuración exacta por editor (la sección más importante del README).
   - Lista de tools con ejemplos de invocación.
   - "How it works" con diagrama del flujo (modelo del editor invoca tools de chamba).
-  - Comparison con Claude Code subagents nativos, lapzo-tools, otros MCP servers.
+  - Comparison con Claude Code subagents nativos y otros MCP servers.
   - Roadmap.
   - Badges (npm, downloads, CI, license).
 

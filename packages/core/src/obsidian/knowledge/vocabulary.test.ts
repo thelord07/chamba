@@ -27,7 +27,7 @@ const BASIC_VOCAB = [
   '---',
   '# Vocabulario de temas',
   '',
-  '- `lms` — LMS de Lapzo. Alias: plataforma',
+  '- `lms` — Plataforma de cursos de Acme. Alias: plataforma',
   '  - `lms/cursos` — Cursos y su ciclo de vida.',
   '    - `lms/cursos/creacion` — Alta de cursos, módulos y lecciones. Alias: crear-cursos',
   '    - `lms/cursos/gestion` — Edición, publicación, archivado.',
@@ -59,7 +59,7 @@ describe('parseVocabulary', () => {
 
     const lms = vocabulary.nodes.get('lms');
     expect(lms).toBeDefined();
-    expect(lms?.description).toBe('LMS de Lapzo');
+    expect(lms?.description).toBe('Plataforma de cursos de Acme');
     expect(lms?.aliases).toEqual(['plataforma']);
     expect(lms?.parent).toBeNull();
 

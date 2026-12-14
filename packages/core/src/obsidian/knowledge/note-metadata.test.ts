@@ -31,7 +31,7 @@ describe('readNoteMetadata', () => {
       'keywords: [POST /courses, módulos, api key]',
       'aliases: ["cursos LMS API"]',
       'work_item: hu-lms-api-01',
-      'project: lapzo-lms-api',
+      'project: acme-api',
       'related:',
       '  - plans/2026-10-29-hu-lms-api-01.md',
       'temas_propuestos: [lms/certificados]',
@@ -55,7 +55,7 @@ describe('readNoteMetadata', () => {
     expect(meta.keywords).toEqual(['POST /courses', 'módulos', 'api key']);
     expect(meta.aliases).toEqual(['cursos LMS API']);
     expect(meta.work_item).toBe('hu-lms-api-01');
-    expect(meta.project).toBe('lapzo-lms-api');
+    expect(meta.project).toBe('acme-api');
     expect(meta.related).toEqual(['plans/2026-10-29-hu-lms-api-01.md']);
     expect(meta.temas_propuestos).toEqual(['lms/certificados']);
     expect(meta.source).toBe('chamba');
