@@ -122,7 +122,7 @@ describe('AC2 — vault join', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     expect(r.code).toBe(0);
     expect(await svc.fs.exists('/home/test/.chamba/vaults/team-alpha/.obsidian')).toBe(true);
@@ -136,7 +136,7 @@ describe('AC2 — vault join', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const credPath = '/home/test/.chamba/credentials.json';
     expect(await svc.fs.exists(credPath)).toBe(true);
@@ -151,7 +151,7 @@ describe('AC2 — vault join', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const allOutput = [...r.out, ...r.err].join('\n');
     expect(allOutput).not.toMatch(/pch_/);
@@ -165,7 +165,7 @@ describe('AC2 — vault join', () => {
 
     const result = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev' },
     });
 
     const txt = textOf(result);
@@ -184,7 +184,7 @@ describe('AC2 — vault join', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // state.json must not contain the token
     const stateJson = await svc.fs.readFile(
@@ -242,7 +242,7 @@ describe('AC2 — vault join', () => {
 
     await client2.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev' },
     });
 
     // Retrieve the token from the credential file (it IS stored there — correct)
@@ -293,7 +293,7 @@ describe('AC3 — server URL resolution', () => {
       'join',
       'https://parche.chamba.tools/j/K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
     ]);
@@ -310,7 +310,7 @@ describe('AC3 — server URL resolution', () => {
       'join',
       'http://evil.com/j/K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
     ]);
@@ -329,7 +329,7 @@ describe('AC3 — server URL resolution', () => {
       'join',
       'http://localhost:8787/j/K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
     ]);
@@ -347,7 +347,7 @@ describe('CLI error messages', () => {
     // No invite seeded → 404
     const svc = makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'XXXX-YYYY', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'XXXX-YYYY', '--name', 'Ana', '--email', 'j@x.dev']);
 
     expect(r.code).not.toBe(0);
     expect(r.err.join('\n')).toContain('código inválido, vencido o agotado');
@@ -358,7 +358,7 @@ describe('CLI error messages', () => {
     const svc = makeServices(parche);
 
     // Join once to become a member
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Use the same parche but join again with same email → 409 (already_member)
     parche.addInvite({
@@ -369,7 +369,7 @@ describe('CLI error messages', () => {
       role: 'editor',
     });
 
-    const r2 = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r2 = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
     // Second join with same email → 409
     expect(r2.code).not.toBe(0);
     expect(r2.err.join('\n')).toContain('ya eres miembro');
@@ -382,7 +382,7 @@ describe('CLI error messages', () => {
     parche.rateLimitJoin = true;
     const svc = makeServices(parche);
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     expect(r.code).not.toBe(0);
     expect(r.err.join('\n')).toContain('demasiados intentos, espera un minuto');
@@ -406,7 +406,7 @@ describe('CLI error messages', () => {
     const FAKE_HOST = 'mi-laptop-test';
 
     // Inject hostname so the test is deterministic (does not call node:os)
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       hostname: FAKE_HOST,
     });
 
@@ -424,7 +424,7 @@ describe('CLI error messages', () => {
     const svc = makeServices(parche);
     const LONG_HOST = `sat12-${'f'.repeat(70)}.local`;
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       hostname: LONG_HOST,
     });
 
@@ -443,7 +443,7 @@ describe('CLI error messages', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--label',
@@ -492,7 +492,7 @@ describe('Gate 1 — rejoin with existing vault', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--yes',
@@ -518,7 +518,7 @@ describe('Gate 1 — rejoin with existing vault', () => {
 
     // No --yes, no TTY: should exit 1 and NOT upload
     const requestsBefore = parche.requestLog.length;
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -573,7 +573,7 @@ describe('Gate 1 — rejoin with existing vault', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--yes',
@@ -583,7 +583,7 @@ describe('Gate 1 — rejoin with existing vault', () => {
     // Had the stale state been trusted (synced = remote), the local edit would have been
     // pushed over the remote. Instead it is adopted: remote at shared.md, local in a copy.
     expect(await fs.readFile(`${vaultDir}/shared.md`)).toBe('# Shared (remote version)\n');
-    const copy = await fs.readFile(`${vaultDir}/shared (conflicto joys).md`);
+    const copy = await fs.readFile(`${vaultDir}/shared (conflicto ana).md`);
     expect(copy).toContain('# Shared (local version)');
 
     const state = JSON.parse(await fs.readFile(`${vaultDir}/.chamba-sync/state.json`));
@@ -602,13 +602,13 @@ describe('vault sync', () => {
 
     const svc1 = makeServices(parche1);
     // Join vault-one
-    await makeCli(svc1, ['join', 'AAAA-BBBB', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc1, ['join', 'AAAA-BBBB', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Now add a second group to the same parche (different invite)
     const g2 = parche1.seedGroup({ slug: 'vault-two', name: 'Vault Two' });
     parche1.addInvite({ code: 'CCCC-DDDD', groupId: g2.id });
     // Join vault-two with same services (same credentials store)
-    await makeCli(svc1, ['join', 'CCCC-DDDD', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc1, ['join', 'CCCC-DDDD', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Now sync without slug — should sync both
     const r = await makeCli(svc1, ['sync']);
@@ -623,7 +623,7 @@ describe('vault sync', () => {
     parche.addInvite({ code: 'K7QX-M2RP', groupId: group.id, role: 'editor' });
 
     const svc = makeServices(parche);
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const { client, server } = await connect(svc);
 
@@ -644,7 +644,7 @@ describe('parche status', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const { client, server } = await connect(svc);
 
@@ -672,7 +672,7 @@ describe('parche status', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const { client, server } = await connect(svc);
 
@@ -693,7 +693,7 @@ describe('parche status', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Inject skippedPaths into the written state.json
     const vaultDir = '/home/test/.chamba/vaults/team-alpha';
@@ -728,7 +728,7 @@ describe('AC12 — vault leave', () => {
     const svc = makeServices(parche);
 
     // Join first
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
     const vaultDir = '/home/test/.chamba/vaults/team-alpha';
 
     // Add a file to the vault
@@ -757,7 +757,7 @@ describe('AC12 — vault leave', () => {
     const { parche } = makeParche();
     const svc = makeServices(parche);
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const r = await makeCli(svc, ['leave', 'team-alpha']);
     expect(r.out.join('\n')).toContain('.chamba/vaults/team-alpha');
@@ -772,7 +772,7 @@ describe('Mutex — concurrent vault sync serialization', () => {
     const svc = makeServices(parche);
 
     // Join first
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Track maximum concurrent /changes requests to detect if syncOnce runs in parallel.
     // Each syncOnce issues at least one GET /changes, so concurrent syncs would show > 1.
@@ -842,7 +842,7 @@ describe('PARCHE-009 AC2 — vault join --dir', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -866,7 +866,7 @@ describe('PARCHE-009 AC2 — vault join --dir', () => {
     parche.addInvite({ code: 'K7QX-M2RP', groupId: group.id, role: 'editor' });
 
     const svc = makeServices(parche);
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const credJson = await svc.fs.readFile('/home/test/.chamba/credentials.json');
     const creds = JSON.parse(credJson);
@@ -898,7 +898,7 @@ describe('PARCHE-009 AC4 — adoption gate', () => {
 
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', vaultDir],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', vaultDir],
       { isTTY: false },
     );
 
@@ -931,7 +931,7 @@ describe('PARCHE-009 AC4 — adoption gate', () => {
 
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', vaultDir, '--yes'],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', vaultDir, '--yes'],
       { isTTY: false },
     );
 
@@ -958,7 +958,7 @@ describe('PARCHE-009 R1 — pendingAdoption blocks vault sync', () => {
     const svc = makeServices(parche, { fs });
 
     // Join without --yes (leaves pendingAdoption=true)
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -987,7 +987,7 @@ describe('PARCHE-009 AC9 — vault link', () => {
     const svc = makeServices(parche, { fs });
 
     // First join (empty vault, so gate passes automatically)
-    const r1 = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r1 = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
     expect(r1.code).toBe(0);
 
     const oldVaultDir = '/home/test/.chamba/vaults/team-alpha';
@@ -1026,7 +1026,7 @@ describe('PARCHE-009 AC9 — vault link', () => {
     const fs = new FsWithSecureFileWarn();
     const svc = makeServices(parche, { fs });
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const newVaultDir = '/new/vault';
     await fs.mkdir(newVaultDir);
@@ -1048,7 +1048,7 @@ describe('PARCHE-009 AC9 — vault link', () => {
     }
     const svc = makeServices(parche, { fs: new FsWithSecureFileWarn() });
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
     expect(r.code).toBe(0);
     expect(r.err.join('\n')).toContain('⚠ icacls falló: acceso denegado');
     expect([...r.out, ...r.err].join('\n')).not.toMatch(/pch_/);
@@ -1068,7 +1068,7 @@ describe('PARCHE-009 AC9 — vault link', () => {
 
     const result = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev' },
     });
     const txt = textOf(result);
     expect(txt).toContain('Joined group vault: team-alpha');
@@ -1089,7 +1089,7 @@ describe('PARCHE-009 AC9 — vault link', () => {
     }
     const fs = new FsWithSecureFileWarn();
     const svc = makeServices(parche, { fs });
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const r = await makeCli(svc, ['leave', 'team-alpha']);
     expect(r.code).toBe(0);
@@ -1114,7 +1114,7 @@ describe('PARCHE-009 AC2 extended — status/sync/leave with custom dir', () => 
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1144,7 +1144,7 @@ describe('PARCHE-009 AC2 extended — status/sync/leave with custom dir', () => 
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1176,7 +1176,7 @@ describe('PARCHE-009 AC2 extended — status/sync/leave with custom dir', () => 
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1216,7 +1216,7 @@ describe('PARCHE-009 AC4 extended — sample paths listed, pendingAdoption persi
     const svc = makeServices(parche, { fs });
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', vaultDir],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', vaultDir],
       { isTTY: false },
     );
 
@@ -1273,7 +1273,7 @@ describe('PARCHE-009 AC5 CLI — conflict during join --dir --yes', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1316,7 +1316,7 @@ describe('PARCHE-009 AC6 CLI — git repo protection', () => {
 
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', '/repo/sub'],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', '/repo/sub'],
       { isTTY: false },
     );
 
@@ -1343,7 +1343,7 @@ describe('PARCHE-009 AC6 CLI — git repo protection', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1370,7 +1370,7 @@ describe('PARCHE-009 AC7 CLI — root and home path rejection', () => {
 
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', '/'],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', '/'],
       { isTTY: false },
     );
 
@@ -1390,7 +1390,7 @@ describe('PARCHE-009 AC7 CLI — root and home path rejection', () => {
 
     const r = await makeCli(
       svc,
-      ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--dir', '~'],
+      ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--dir', '~'],
       { isTTY: false },
     );
 
@@ -1416,7 +1416,7 @@ describe('PARCHE-009 AC8 CLI — already linked to another vault', () => {
       'join',
       'AAAA-1111',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1435,7 +1435,7 @@ describe('PARCHE-009 AC8 CLI — already linked to another vault', () => {
         'join',
         'BBBB-2222',
         '--name',
-        'Joys',
+        'Ana',
         '--email',
         'j@x.dev',
         '--dir',
@@ -1466,7 +1466,7 @@ describe('PARCHE-009 AC8 CLI — already linked to another vault', () => {
       'join',
       'AAAA-1111',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1477,7 +1477,7 @@ describe('PARCHE-009 AC8 CLI — already linked to another vault', () => {
       'join',
       'BBBB-2222',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',
@@ -1515,7 +1515,7 @@ describe('PARCHE-009 AC8 MCP tool — already_linked isError', () => {
       name: 'chamba_vault_join',
       arguments: {
         code: 'AAAA-3333',
-        name: 'Joys',
+        name: 'Ana',
         email: 'j@x.dev',
         dir: '/linked/vault',
         confirmUpload: true,
@@ -1527,7 +1527,7 @@ describe('PARCHE-009 AC8 MCP tool — already_linked isError', () => {
       name: 'chamba_vault_join',
       arguments: {
         code: 'BBBB-4444',
-        name: 'Joys',
+        name: 'Ana',
         email: 'j@x.dev',
         dir: '/linked/vault',
         confirmUpload: true,
@@ -1553,7 +1553,7 @@ describe('PARCHE-009 AC9 extended — second sync after link reports 0/0', () =>
     const svc = makeServices(parche, { fs });
 
     // First join (empty vault)
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     const newVaultDir = '/new/vault';
     await fs.mkdir(newVaultDir);
@@ -1601,7 +1601,7 @@ describe('PARCHE-009 D1 — re-join universal gate', () => {
     const svc = makeServices(parche, { fs });
 
     const requestsBefore = parche.requestLog.length;
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -1626,7 +1626,7 @@ describe('PARCHE-009 D1 — re-join universal gate', () => {
     const svc = makeServices(parche, { fs });
 
     const requestsBefore = parche.requestLog.length;
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: true,
       prompt: async () => 'n',
     });
@@ -1652,7 +1652,7 @@ describe('PARCHE-009 D1 — re-join universal gate', () => {
     const svc = makeServices(parche, { fs });
 
     const requestsBefore = parche.requestLog.length;
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: true,
       prompt: async () => 's',
     });
@@ -1676,7 +1676,7 @@ describe('PARCHE-009 D2 CLI — vault dir deleted', () => {
     const fs = new MemoryFilesystem();
     const svc = makeServices(parche, { fs });
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Delete the vault dir by removing state.json and the marker
     // In MemoryFilesystem we simulate by overwriting cred.dir to a non-existent path
@@ -1704,7 +1704,7 @@ describe('PARCHE-009 D2 CLI — vault dir deleted', () => {
     const fs = new MemoryFilesystem();
     const svc = makeServices(parche, { fs });
 
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Point cred to non-existent dir
     const creds = new CredentialsStore(fs, svc.homedir);
@@ -1739,7 +1739,7 @@ describe('PARCHE-009 R1 MCP tool — chamba_vault_sync pendingAdoption isError',
     const vaultDir = '/home/test/.chamba/vaults/team-alpha';
     await fs.mkdir(`${vaultDir}/.obsidian`);
     await fs.writeFile(`${vaultDir}/note.md`, '# Note\n');
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -1780,7 +1780,7 @@ describe('PARCHE-009 MCP chamba_vault_join — needsConfirmation and in_repo', (
 
     const result = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev', dir: vaultDir },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev', dir: vaultDir },
     });
 
     const r = result as {
@@ -1824,7 +1824,7 @@ describe('PARCHE-009 MCP chamba_vault_join — needsConfirmation and in_repo', (
       name: 'chamba_vault_join',
       arguments: {
         code: 'K7QX-M2RP',
-        name: 'Joys',
+        name: 'Ana',
         email: 'j@x.dev',
         dir: vaultDir,
         confirmUpload: true,
@@ -1853,7 +1853,7 @@ describe('PARCHE-009 MCP chamba_vault_join — needsConfirmation and in_repo', (
 
     const result = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev', dir: '/repo/vault' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev', dir: '/repo/vault' },
     });
 
     const r = result as { isError?: boolean; content: Array<{ text: string }> };
@@ -1878,7 +1878,7 @@ describe('PARCHE-009 D2 MCP tool — chamba_vault_sync isError when dir missing'
     const { client, server } = await connect(svc);
 
     // Join first (creates vault)
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Point cred to a non-existent dir
     const creds = new CredentialsStore(fs, svc.homedir);
@@ -1911,7 +1911,7 @@ describe('AC4 no-TTY gate message — only vault link, never vault join', () => 
     await fs.writeFile(`${vaultDir}/note.md`, '# Note\n');
     const svc = makeServices(parche, { fs });
 
-    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    const r = await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -1945,7 +1945,7 @@ describe('chamba_vault_join confirmUpload:true — resumes existing pending, no 
     // First call: should return needsConfirmation
     const r1 = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev', dir: vaultDir },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev', dir: vaultDir },
     });
     expect((r1 as { isError?: boolean }).isError).toBeFalsy();
     const sc1 = structuredOf(r1);
@@ -1960,7 +1960,7 @@ describe('chamba_vault_join confirmUpload:true — resumes existing pending, no 
       name: 'chamba_vault_join',
       arguments: {
         code: 'K7QX-M2RP',
-        name: 'Joys',
+        name: 'Ana',
         email: 'j@x.dev',
         dir: vaultDir,
         confirmUpload: true,
@@ -1997,7 +1997,7 @@ describe('chamba_vault_join confirmUpload:true — resumes existing pending, no 
     // First call (no dir)
     const r1 = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev' },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev' },
     });
     expect((r1 as { isError?: boolean }).isError).toBeFalsy();
     const sc1 = structuredOf(r1);
@@ -2006,7 +2006,7 @@ describe('chamba_vault_join confirmUpload:true — resumes existing pending, no 
     // Second call with confirmUpload:true (no dir)
     const r2 = await client.callTool({
       name: 'chamba_vault_join',
-      arguments: { code: 'K7QX-M2RP', name: 'Joys', email: 'j@x.dev', confirmUpload: true },
+      arguments: { code: 'K7QX-M2RP', name: 'Ana', email: 'j@x.dev', confirmUpload: true },
     });
     expect((r2 as { isError?: boolean }).isError).toBeFalsy();
 
@@ -2033,7 +2033,7 @@ describe('vault leave — message when vault dir no longer exists', () => {
     const svc = makeServices(parche, { fs });
 
     // Join (creates vault dir)
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev']);
 
     // Point cred to a non-existent dir
     const creds = new CredentialsStore(fs, svc.homedir);
@@ -2068,7 +2068,7 @@ describe('chamba_parche_status — pendingAdoption shown without running planPus
     const { client, server } = await connect(svc);
 
     // Join without --yes → pendingAdoption=true
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -2094,7 +2094,7 @@ describe('vault link same dir — idempotent when not pending, recovery when pen
     const svc = makeServices(parche, { fs });
 
     // Join with --yes so pendingAdoption is cleared
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev', '--yes']);
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev', '--yes']);
 
     const creds = new CredentialsStore(fs, svc.homedir);
     const allSlugs = await creds.listSlugs();
@@ -2126,7 +2126,7 @@ describe('vault link same dir — idempotent when not pending, recovery when pen
     const svc = makeServices(parche, { fs });
 
     // Join without --yes → pendingAdoption=true
-    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Joys', '--email', 'j@x.dev'], {
+    await makeCli(svc, ['join', 'K7QX-M2RP', '--name', 'Ana', '--email', 'j@x.dev'], {
       isTTY: false,
     });
 
@@ -2156,7 +2156,7 @@ describe('CHAMBA-016 — vault sync reindexes after pulling notes', () => {
       'join',
       'K7QX-M2RP',
       '--name',
-      'Joys',
+      'Ana',
       '--email',
       'j@x.dev',
       '--dir',

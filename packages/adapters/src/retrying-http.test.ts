@@ -22,7 +22,7 @@ import { RetryingHttp } from './retrying-http.js';
 const VAULT = '/vault';
 const SERVER = 'https://parche.example.com';
 const SLUG = 'test-group';
-const LOCAL_AUTHOR = 'joys';
+const LOCAL_AUTHOR = 'ana';
 
 function makeClock(iso = '2026-10-29T12:00:00Z'): ClockPort {
   return {
@@ -174,8 +174,8 @@ describe('Test 5 — join retry policy', () => {
       body: new TextEncoder().encode(
         JSON.stringify({
           code: 'GRPX-0001',
-          name: 'Joys',
-          email: 'joys@test.com',
+          name: 'Ana',
+          email: 'ana@test.com',
           deviceLabel: 'laptop',
         }),
       ),

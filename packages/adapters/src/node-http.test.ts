@@ -352,7 +352,7 @@ describe('Test 10 — keep-alive connection count', () => {
         server: serverUrl,
         slug: 'bench',
         token,
-        localAuthor: 'joys',
+        localAuthor: 'ana',
         device: 'test',
       },
     );
@@ -373,7 +373,7 @@ describe('Test 10 — keep-alive connection count', () => {
         server: serverUrl,
         slug: 'bench',
         token,
-        localAuthor: 'joys',
+        localAuthor: 'ana',
         device: 'test',
       },
     );

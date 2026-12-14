@@ -75,7 +75,7 @@ async function makeServicesWithParcheVault(opts: {
   const creds = new CredentialsStore(fs, homedir);
   await creds.set(server, slug, {
     token: opts.token ?? 'pch_fake_test_token',
-    user: { id: 'u1', name: 'Joys' },
+    user: { id: 'u1', name: 'Ana' },
     device: { id: 'd1', label: 'laptop' },
     role: 'editor',
   });
@@ -372,7 +372,7 @@ describe('PARCHE-009 AC10 — autosync with custom vault dir', () => {
     const creds = new CredentialsStore(fs, homedir);
     await creds.set(server, slug, {
       token,
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'laptop' },
       role: 'editor',
       dir: customDir,
@@ -446,7 +446,7 @@ describe('PARCHE-009 AC10 — autosync with custom vault dir', () => {
     const creds = new CredentialsStore(fs, homedir);
     await creds.set(server, slug, {
       token,
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'laptop' },
       role: 'editor',
       dir: customDir,

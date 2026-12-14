@@ -43,7 +43,7 @@ function makeToken(
   return parche.addDevice(group.id, { userId, label, role: 'editor' });
 }
 
-function makeSyncOpts(token: string, author = 'joys', device = 'laptop') {
+function makeSyncOpts(token: string, author = 'ana', device = 'laptop') {
   return {
     vaultDir: VAULT,
     server: SERVER,
@@ -110,7 +110,7 @@ async function syncAndReindex(
   fs: MemoryFilesystem,
   hash: FakeHash,
   token: string,
-  author = 'joys',
+  author = 'ana',
   device = 'laptop',
 ) {
   const deps = { fs, http: parche, hash, clock: makeClock() };
@@ -405,10 +405,10 @@ describe('Test 11d — two-client convergence (no copies, point-fix in ≤ 3 rou
 
     // Helper: sync + reindex if needed
     async function roundA() {
-      return syncAndReindex(parche, fsA, hashA, tokenA, 'joys-a', 'laptop-a');
+      return syncAndReindex(parche, fsA, hashA, tokenA, 'ana-a', 'laptop-a');
     }
     async function roundB() {
-      return syncAndReindex(parche, fsB, hashB, tokenB, 'joys-b', 'laptop-b');
+      return syncAndReindex(parche, fsB, hashB, tokenB, 'ana-b', 'laptop-b');
     }
 
     // Run ≤ 3 rounds alternating (A1, B1, A2, B2, A3, B3)
@@ -453,7 +453,7 @@ describe('Test 11d — two-client convergence (no copies, point-fix in ≤ 3 rou
         server: SERVER,
         slug: SLUG,
         token: tokenA,
-        localAuthor: 'joys-a',
+        localAuthor: 'ana-a',
         device: 'laptop-a',
       },
     );
@@ -467,7 +467,7 @@ describe('Test 11d — two-client convergence (no copies, point-fix in ≤ 3 rou
         server: SERVER,
         slug: SLUG,
         token: tokenB,
-        localAuthor: 'joys-b',
+        localAuthor: 'ana-b',
         device: 'laptop-b',
       },
     );
@@ -493,7 +493,7 @@ describe('Test 11d — two-client convergence (no copies, point-fix in ≤ 3 rou
     await new VaultReindexer(fsA, VAULT).reindex();
 
     // A sync 1: push nota-a + derived files
-    await syncAndReindex(parche, fsA, hashA, tokenA, 'joys-a', 'cross-a');
+    await syncAndReindex(parche, fsA, hashA, tokenA, 'ana-a', 'cross-a');
 
     // B writes nota-b and reindexes BEFORE syncing (has local-only derived files)
     const notaB = '---\ntitle: "Nota B"\nsource: chamba\n---\nNota de B.\n';
@@ -501,16 +501,16 @@ describe('Test 11d — two-client convergence (no copies, point-fix in ≤ 3 rou
     await new VaultReindexer(fsB, VAULT).reindex();
 
     // B sync 1: push nota-b + B's derived files, pull A's note + A's derived (conflict on derived)
-    await syncAndReindex(parche, fsB, hashB, tokenB, 'joys-b', 'cross-b');
+    await syncAndReindex(parche, fsB, hashB, tokenB, 'ana-b', 'cross-b');
 
     // A sync 2: pull B's note + B's derived (conflict on derived)
-    await syncAndReindex(parche, fsA, hashA, tokenA, 'joys-a', 'cross-a');
+    await syncAndReindex(parche, fsA, hashA, tokenA, 'ana-a', 'cross-a');
 
     // A sync 3: push A's new derived (from reindex after sync 2)
-    await syncAndReindex(parche, fsA, hashA, tokenA, 'joys-a', 'cross-a');
+    await syncAndReindex(parche, fsA, hashA, tokenA, 'ana-a', 'cross-a');
 
     // B sync 2: pull latest
-    await syncAndReindex(parche, fsB, hashB, tokenB, 'joys-b', 'cross-b');
+    await syncAndReindex(parche, fsB, hashB, tokenB, 'ana-b', 'cross-b');
 
     // Check convergence
     const mapA = await allVaultFiles(fsA, VAULT, hashA);
@@ -597,7 +597,7 @@ describe('Windows interaction — invalid derived path skips gracefully', () => 
       server: SERVER,
       slug: SLUG,
       token,
-      localAuthor: 'joys',
+      localAuthor: 'ana',
       device: 'laptop',
       platform: 'win32',
     });

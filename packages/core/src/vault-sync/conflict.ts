@@ -33,7 +33,7 @@ export function sanitizeAuthor(author: string): string {
  * Starts unnumbered (N omitted), then 2, 3, …
  * `existing` is the set of already-used paths (grows as the plan is built).
  * Occupancy is checked case-insensitively via `pathKey` so that
- * `N (Conflicto Joys).md` blocks `n (conflicto joys).md` on macOS/Windows.
+ * `N (Conflicto Ana).md` blocks `n (conflicto ana).md` on macOS/Windows.
  */
 export function conflictCopyPath(path: string, author: string, existing: Set<string>): string {
   const dir = dirname(path);

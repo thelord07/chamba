@@ -456,7 +456,7 @@ describe('applyPullPlan — AC5: noop convergence closes false conflict', () => 
     const state: SyncState = { cursor: 0, files: { 'a.md': { syncedHash: A } } };
     const local: LocalSnapshot = { 'a.md': B };
     const remote = [makeEntry('a.md', B)]; // R === L
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     expect(plan.actions[0]).toMatchObject({ type: 'noop', path: 'a.md', hash: B });
     const next = applyPullPlan(state, plan);
     expect(next.files['a.md']?.syncedHash).toBe(B);
@@ -492,7 +492,7 @@ describe('applyPullPlan — AC6: per-action syncedHash, cursor, immutability', (
 
   it('conflict → syncedHash = remoteHash; copyPath absent from files', () => {
     const state: SyncState = { cursor: 0, files: { 'a.md': { syncedHash: A } } };
-    const copyPath = 'a (conflicto joys).md';
+    const copyPath = 'a (conflicto ana).md';
     const plan: PullPlan = {
       cursor: 4,
       actions: [{ type: 'conflict', path: 'a.md', remoteHash: C, localHash: B, copyPath, base: A }],
@@ -504,7 +504,7 @@ describe('applyPullPlan — AC6: per-action syncedHash, cursor, immutability', (
 
   it('conflict with remoteHash null → syncedHash = null (tombstone wins at path)', () => {
     const state: SyncState = { cursor: 0, files: { 'a.md': { syncedHash: A } } };
-    const copyPath = 'a (conflicto joys).md';
+    const copyPath = 'a (conflicto ana).md';
     const plan: PullPlan = {
       cursor: 4,
       actions: [
@@ -560,7 +560,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
       makeEntry('Nota.md', null, 1), // delete old casing
       makeEntry('nota.md', H2, 2), // write new casing
     ];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     expect(plan.actions).toHaveLength(2);
     expect(plan.actions[0]).toMatchObject({ type: 'delete', path: 'Nota.md' });
     expect(plan.actions[1]).toMatchObject({ type: 'write', path: 'nota.md', hash: H2 });
@@ -570,7 +570,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': S1 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const fs = makeSimFS(local);
     fs.apply(plan.actions);
     expect(fs.has('nota.md')).toBe(true);
@@ -581,7 +581,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': S1 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const reversed = [...plan.actions].reverse();
     const fs = makeSimFS(local);
     fs.apply(reversed);
@@ -593,7 +593,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': L2 }; // locally modified
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     expect(plan.actions[0]).toMatchObject({ type: 'conflict', path: 'Nota.md', remoteHash: null });
     expect(plan.actions[1]).toMatchObject({ type: 'write', path: 'nota.md', hash: H2 });
   });
@@ -602,7 +602,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': L2 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const fs = makeSimFS(local);
     fs.apply(plan.actions);
     expect(fs.has('nota.md')).toBe(true);
@@ -621,7 +621,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': L2 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const reversed = [...plan.actions].reverse();
     const fs = makeSimFS(local);
     fs.apply(reversed);
@@ -635,7 +635,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': S1 };
     const remote = [makeEntry('nota.md', H2, 1), makeEntry('Nota.md', null, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     expect(plan.actions.map((a) => a.type)).toEqual(['delete', 'write']);
     const fs = makeSimFS(local);
     fs.apply(plan.actions);
@@ -646,7 +646,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': L2 };
     const remote = [makeEntry('nota.md', H2, 1), makeEntry('Nota.md', null, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     expect(plan.actions.map((a) => a.type)).toEqual(['conflict', 'write']);
     const fs = makeSimFS(local);
     fs.apply(plan.actions);
@@ -659,7 +659,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': S1 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const next = applyPullPlan(state, plan);
     // Local after adapter: {nota.md: H2}
     const localAfter: LocalSnapshot = { 'nota.md': H2 };
@@ -670,7 +670,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
     const state: SyncState = { cursor: 0, files: { 'Nota.md': { syncedHash: S1 } } };
     const local: LocalSnapshot = { 'Nota.md': L2 };
     const remote = [makeEntry('Nota.md', null, 1), makeEntry('nota.md', H2, 2)];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const conflictAction = plan.actions.find((a) => a.type === 'conflict') as Extract<
       PullAction,
       { type: 'conflict' }
@@ -707,7 +707,7 @@ describe('applyPullPlan — AC7: case-rename ordering (delete before write)', ()
       makeEntry('d-delete.md', null, 2), // rank 1 (delete) — shuffled third
       makeEntry('c-conflict.md', C, 1), // rank 0 (conflict)— shuffled last
     ];
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const types = plan.actions.map((a) => a.type);
     const paths = plan.actions.map((a) => a.path);
     // conflict must come before delete, delete before write/noop
@@ -732,7 +732,7 @@ describe('applyPullPlan — AC8: full conflict cycle → planPush uploads only t
     const state: SyncState = { cursor: 0, files: { 'a.md': { syncedHash: A } } };
     const local: LocalSnapshot = { 'a.md': B }; // locally modified
     const remote = [makeEntry('a.md', C)]; // R=C, conflict
-    const plan = planPull(state, local, remote, { localAuthor: 'joys' });
+    const plan = planPull(state, local, remote, { localAuthor: 'ana' });
     const conflictAction = plan.actions.find((a) => a.type === 'conflict') as Extract<
       PullAction,
       { type: 'conflict' }

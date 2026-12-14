@@ -40,8 +40,8 @@ describe('ParcheClient.join', () => {
     const client = makeClient(parche);
     const res = await client.join({
       code: 'ABCD-1234',
-      name: 'Joys',
-      email: 'joys@test.com',
+      name: 'Ana',
+      email: 'ana@test.com',
       deviceLabel: 'laptop',
     });
     expect(res.group.slug).toBe('my-group');
@@ -63,11 +63,11 @@ describe('ParcheClient.join', () => {
 
     // First join
     const client = makeClient(parche);
-    await client.join({ code: 'ABCD-1234', name: 'Joys', email: 'joys@test.com' });
+    await client.join({ code: 'ABCD-1234', name: 'Ana', email: 'ana@test.com' });
 
     // Second join with same email → 409
     await expect(
-      client.join({ code: 'ABCD-1234', name: 'Joys', email: 'joys@test.com' }),
+      client.join({ code: 'ABCD-1234', name: 'Ana', email: 'ana@test.com' }),
     ).rejects.toBeInstanceOf(ParcheAlreadyMemberError);
   });
 

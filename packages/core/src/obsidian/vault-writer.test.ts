@@ -143,13 +143,13 @@ describe('CHAMBA-016: writer never touches a manual folder INDEX.md and keeps da
       title: 'Nota',
       content: 'Cuerpo',
       provenance: {
-        author: 'Joys',
+        author: 'Ana',
         agent: 'chamba/summarize_to_vault@1.0.0',
         written_at: '2026-06-09T00:00:00.000Z',
       },
     });
     const note = await fs.readFile(res.notePath);
-    expect(note).toMatch(/^author: Joys$/m);
+    expect(note).toMatch(/^author: Ana$/m);
     expect(note).toMatch(/^agent: chamba\/summarize_to_vault@1\.0\.0$/m);
     expect(note).toMatch(/^estado: propuesto$/m);
   });

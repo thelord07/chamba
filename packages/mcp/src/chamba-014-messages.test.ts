@@ -97,7 +97,7 @@ async function makeServices(
     const creds = new CredentialsStore(fs, homedir);
     await creds.set(FAKE_SERVER, slug, {
       token: FAKE_TOKEN,
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'laptop' },
       role: 'editor',
     });
@@ -366,7 +366,7 @@ describe('Test 11 — mensajes con ParcheNetworkError no filtran token', () => {
     const creds = new CredentialsStore(fs, homedir);
     await creds.set(FAKE_SERVER, slug, {
       token: FAKE_TOKEN,
-      user: { id: 'u1', name: 'Joys' },
+      user: { id: 'u1', name: 'Ana' },
       device: { id: 'd1', label: 'laptop' },
       role: 'editor',
     });

@@ -548,14 +548,14 @@ describe('CHAMBA-021 S10: provenance/estado frontmatter contract', () => {
   it('round-trips author, agent, written_at, estado, flag', () => {
     const base = '---\ntitle: Nota\n---\nCuerpo.\n';
     const patched = upsertNoteMetadata(base, {
-      author: 'Joys',
+      author: 'Ana',
       agent: 'chamba/remember@1.0.0',
       written_at: '2026-01-01T00:00:00.000Z',
       estado: 'propuesto',
       flag: 'revisar',
     });
     const meta = readNoteMetadata(patched, 'nota.md');
-    expect(meta.author).toBe('Joys');
+    expect(meta.author).toBe('Ana');
     expect(meta.agent).toBe('chamba/remember@1.0.0');
     expect(meta.written_at).toBe('2026-01-01T00:00:00.000Z');
     expect(meta.estado).toBe('propuesto');
@@ -593,9 +593,9 @@ describe('CHAMBA-021 S10: provenance/estado frontmatter contract', () => {
 
   it('clasificado_por round-trips and sits after estado/flag', () => {
     const base = '---\ntitle: Nota\n---\nCuerpo.\n';
-    const patched = upsertNoteMetadata(base, { clasificado_por: 'Joys' });
+    const patched = upsertNoteMetadata(base, { clasificado_por: 'Ana' });
     const meta = readNoteMetadata(patched, 'nota.md');
-    expect(meta.clasificado_por).toBe('Joys');
+    expect(meta.clasificado_por).toBe('Ana');
   });
 
   describe('esCanonico', () => {

@@ -533,7 +533,7 @@ cualquier carpeta con `--dir`:
 ```bash
 # Apuntar a un vault de Obsidian ya existente
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --dir ~/Documents/ObsidianVault \
   --yes
 
@@ -568,7 +568,7 @@ folder with `--dir`:
 ```bash
 # Point at an existing Obsidian vault
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --dir ~/Documents/ObsidianVault \
   --yes
 
@@ -616,7 +616,7 @@ the tools stop and tell you what's wrong instead of falling back silently.
 ```sh
 # Inside a workspace directory:
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --scope workspace \
   --yes
 ```
@@ -682,7 +682,7 @@ explican el problema, sin caer silenciosamente a otra opción.
 ```sh
 # Dentro de un directorio workspace:
 npx @chamba/mcp vault join K7QX-M2RP \
-  --name "Joys" --email "joys@example.com" \
+  --name "Ana" --email "ana@example.com" \
   --scope workspace \
   --yes
 ```

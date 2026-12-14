@@ -20,19 +20,19 @@ describe('buildProvenance', () => {
 
   it('never includes an email: strips everything from " <"', () => {
     const p = buildProvenance({
-      author: 'Joys <j@x.com>',
+      author: 'Ana <j@x.com>',
       tool: 'x',
       version: '1',
       now: new Date(),
     });
-    expect(p.author).toBe('Joys');
+    expect(p.author).toBe('Ana');
     expect(JSON.stringify(p)).not.toContain('@x.com');
   });
 });
 
 describe('applyProvenancePatch', () => {
   const prov = {
-    author: 'Joys',
+    author: 'Ana',
     agent: 'chamba/remember@1.0.0',
     written_at: '2026-01-01T00:00:00.000Z',
   };
@@ -40,7 +40,7 @@ describe('applyProvenancePatch', () => {
   it('chamba-owned target: always overwrites, estado defaults to propuesto', () => {
     const patch = applyProvenancePatch(undefined, prov, { isChamba: true });
     expect(patch).toEqual({
-      author: 'Joys',
+      author: 'Ana',
       agent: 'chamba/remember@1.0.0',
       written_at: '2026-01-01T00:00:00.000Z',
       estado: 'propuesto',
@@ -71,7 +71,7 @@ describe('applyProvenancePatch', () => {
     );
     // author was absent from `existing`, so it's added (add-only); every other
     // key WAS present and must survive untouched.
-    expect(patch).toEqual({ author: 'Joys' });
+    expect(patch).toEqual({ author: 'Ana' });
   });
 
   it('human-owned target with nothing existing: fills every key', () => {
@@ -81,7 +81,7 @@ describe('applyProvenancePatch', () => {
       flag: 'revisar',
     });
     expect(patch).toEqual({
-      author: 'Joys',
+      author: 'Ana',
       agent: 'chamba/remember@1.0.0',
       written_at: '2026-01-01T00:00:00.000Z',
       estado: 'propuesto',
