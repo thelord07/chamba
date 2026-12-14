@@ -12,6 +12,12 @@
 import { normalizeWorkItemId } from '../metrics/task-phases.js';
 import type { Route } from '../routing/classify.js';
 import { joinPath } from '../util/path.js';
+import type {
+  QuestionAnswerer,
+  QuestionChannel,
+  QuestionFallback,
+  QuestionKind,
+} from './domi-questions.js';
 import { readBlock, type TaskBlockName, upsertBlock } from './task-blocks.js';
 
 /** Routes that get a live task document (`trivial` never does). */
@@ -85,6 +91,27 @@ export interface EvidenceRef {
   linkOnly?: boolean;
 }
 
+/**
+ * CHAMBA-028: one question asked at the clarification gate (by domi or in
+ * the console) and who answered it. Text is already redacted, one line.
+ */
+export interface QuestionEntry {
+  id: string;
+  kind: QuestionKind;
+  channel: QuestionChannel;
+  /** ISO timestamp of the ask. */
+  askedAt: string;
+  /** Basename of the `.domi/out/` file the question went out in, if any. */
+  domiFile?: string;
+  text: string;
+  answer?: string;
+  answeredBy?: QuestionAnswerer;
+  answeredAt?: string;
+  fallback?: QuestionFallback;
+  /** Later answers to an already-answered question: noted, never applied. */
+  ignored?: { by: QuestionAnswerer; at: string }[];
+}
+
 export type TaskEstado = 'abierta' | 'en_progreso' | 'verificada' | 'cerrada' | 'bloqueada';
 
 export interface TaskDoc {
@@ -112,6 +139,8 @@ export interface TaskDoc {
    * `repos` nor a derivable basename-of-worktree match is available.
    */
   repos?: string[];
+  /** CHAMBA-028: questions asked at the gate and their answers. */
+  questions?: QuestionEntry[];
 }
 
 // ─── Paths ───────────────────────────────────────────────────────────────────
@@ -228,6 +257,63 @@ function parseScopeChangesBlock(body: string): ScopeChangeEntry[] {
   return out;
 }
 
+function renderQuestionsBlock(entries: QuestionEntry[]): string {
+  const lines: string[] = [];
+  for (const q of entries) {
+    lines.push(
+      `- ${q.id} · ${q.kind} · ${q.channel} · ${q.askedAt} · ${q.domiFile ?? '-'} — ${q.text}`,
+    );
+    if (q.answeredBy && q.answeredAt) {
+      lines.push(
+        `  - respuesta · ${q.answeredBy} · ${q.answeredAt} · ${q.fallback ?? '-'} — ${q.answer ?? ''}`,
+      );
+    }
+    for (const ig of q.ignored ?? []) {
+      lines.push(`  - ignorada · ${ig.by} · ${ig.at}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function parseQuestionsBlock(body: string): QuestionEntry[] {
+  if (body.trim() === '') return [];
+  const out: QuestionEntry[] = [];
+  for (const line of body.split('\n')) {
+    const head = line.match(
+      /^- (Q\d{1,2}) · (clarification|route) · (domi|console) · (\S+) · (\S+) — (.*)$/,
+    );
+    if (head) {
+      out.push({
+        id: head[1] ?? '',
+        kind: head[2] as QuestionKind,
+        channel: head[3] as QuestionChannel,
+        askedAt: head[4] ?? '',
+        ...(head[5] && head[5] !== '-' ? { domiFile: head[5] } : {}),
+        text: head[6] ?? '',
+      });
+      continue;
+    }
+    const current = out[out.length - 1];
+    if (!current) continue;
+    const ans = line.match(/^ {2}- respuesta · (cowork|joys) · (\S+) · (\S+) — (.*)$/);
+    if (ans) {
+      current.answeredBy = ans[1] as QuestionAnswerer;
+      current.answeredAt = ans[2] ?? '';
+      if (ans[3] && ans[3] !== '-') current.fallback = ans[3] as QuestionFallback;
+      current.answer = ans[4] ?? '';
+      continue;
+    }
+    const ig = line.match(/^ {2}- ignorada · (cowork|joys) · (\S+)$/);
+    if (ig) {
+      current.ignored = [
+        ...(current.ignored ?? []),
+        { by: ig[1] as QuestionAnswerer, at: ig[2] ?? '' },
+      ];
+    }
+  }
+  return out;
+}
+
 function renderEvidenceBlock(verifyRuns: VerifyRun[], evidence: EvidenceRef[]): string {
   const lines: string[] = [];
   for (const run of verifyRuns) {
@@ -289,6 +375,9 @@ export function controlledBlocksDigestInput(doc: TaskDoc): string {
     renderCriteriaBlock(doc.criteria),
     renderEvidenceBlock(doc.verifyRuns, doc.evidence),
     renderScopeChangesBlock(doc.scopeChanges),
+    // CHAMBA-028: only when there are questions, so a document without any
+    // keeps the digest it was written with.
+    ...((doc.questions ?? []).length > 0 ? [renderQuestionsBlock(doc.questions ?? [])] : []),
   ].join('\u0000');
 }
 
@@ -340,6 +429,13 @@ export function renderTaskDoc(doc: TaskDoc, opts: { date: string; digest?: strin
   sections.push('## Cambios de alcance');
   sections.push(upsertBlock('', 'scope_changes', renderScopeChangesBlock(doc.scopeChanges)).trim());
   sections.push('');
+  // CHAMBA-028: only rendered once a question was asked — documents without
+  // questions keep exactly the shape they had.
+  if ((doc.questions ?? []).length > 0) {
+    sections.push('## Preguntas');
+    sections.push(upsertBlock('', 'questions', renderQuestionsBlock(doc.questions ?? [])).trim());
+    sections.push('');
+  }
   sections.push('## Evidencia');
   sections.push(
     upsertBlock('', 'evidence', renderEvidenceBlock(doc.verifyRuns, doc.evidence)).trim(),
@@ -416,6 +512,7 @@ export function parseTaskDoc(md: string): ParseTaskDocResult {
   const progressLog = progressBody === '' ? [] : progressBody.split('\n');
   const nextStep = readWrapped(md, 'next_step');
   const scopeChanges = parseScopeChangesBlock(readWrapped(md, 'scope_changes'));
+  const questions = parseQuestionsBlock(readWrapped(md, 'questions'));
   const evidenceBody = readWrapped(md, 'evidence');
   const { verifyRuns, evidence } = parseEvidenceBlock(evidenceBody);
   const closeBlock = readWrapped(md, 'close');
@@ -441,6 +538,7 @@ export function parseTaskDoc(md: string): ParseTaskDocResult {
       ...(closeBlock !== '' ? { closeBlock } : {}),
       ...(worktreePath !== undefined ? { worktreePath } : {}),
       ...(repos !== undefined && repos.length > 0 ? { repos } : {}),
+      ...(questions.length > 0 ? { questions } : {}),
     },
     ...(storedDigest !== undefined ? { storedDigest } : {}),
   };

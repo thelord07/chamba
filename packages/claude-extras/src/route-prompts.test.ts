@@ -213,6 +213,26 @@ describe('ticket.md — risky route: destructive-DB-command guard', () => {
 const MAIN_LINES: Record<string, number> = { 'ticket.md': 257, 'orq.md': 139 };
 const MAX_LINES: Record<string, number> = { 'ticket.md': 255, 'orq.md': 138 };
 
+/**
+ * CHAMBA-028: the domi block is opt-in content, fenced by fixed markers and
+ * counted apart with its own hard cap. It is the ONLY block allowed out of the
+ * CHAMBA-026 budget: any other `<!-- chamba:*:start -->` fence, a second domi
+ * block, or a domi block past its cap fails the test — so the rest of the
+ * prompt can't grow back up behind an exclusion.
+ */
+const DOMI_START = '<!-- chamba:domi:start -->';
+const DOMI_END = '<!-- chamba:domi:end -->';
+const DOMI_BLOCK_MAX_LINES: Record<string, number> = { 'ticket.md': 19, 'orq.md': 2 };
+
+function splitDomiBlock(content: string): { rest: string; blockLines: number } {
+  const fences = content.match(/<!-- chamba:[\w-]+:(?:start|end) -->/g) ?? [];
+  expect(fences).toEqual([DOMI_START, DOMI_END]);
+  const i = content.indexOf(DOMI_START);
+  const j = content.indexOf(DOMI_END) + DOMI_END.length + 1; // through its newline
+  const block = content.slice(i, j);
+  return { rest: content.slice(0, i) + content.slice(j), blockLines: countLines(block) };
+}
+
 function countLines(content: string): number {
   const parts = content.split('\n').length;
   return content.endsWith('\n') ? parts - 1 : parts;
@@ -323,7 +343,10 @@ for (const { name, content } of PROMPTS) {
     });
 
     it('is strictly shorter than it was before this ticket (CHAMBA-026)', () => {
-      const lines = countLines(content);
+      const { rest, blockLines } = splitDomiBlock(content);
+      // biome-ignore lint/style/noNonNullAssertion: name is always one of the two files
+      expect(blockLines).toBeLessThanOrEqual(DOMI_BLOCK_MAX_LINES[name]!);
+      const lines = countLines(rest);
       // biome-ignore lint/style/noNonNullAssertion: name is always one of the two files
       expect(lines).toBeLessThan(MAIN_LINES[name]!);
       // biome-ignore lint/style/noNonNullAssertion: name is always one of the two files

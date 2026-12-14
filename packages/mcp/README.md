@@ -49,7 +49,8 @@ trivial / small / substantial / risky — no LLM) · `chamba_generate_plan` ·
 **Metrics:** `chamba_task_metrics` (`start` / `event` / `end` — records outcomes per
 ticket in `<wsRoot>/.chamba/metrics/tasks.jsonl`, gitignored; no ticket text or
 secrets; chamba never sees tokens; `event` also takes `phase_start`/`phase_end`
-(with `phase`) and `human_wait_start`/`human_wait_end` (with `reason`) — CHAMBA-024) ·
+(with `phase`) and `human_wait_start`/`human_wait_end` (with `reason`) — CHAMBA-024 —
+and `question` (with `answeredBy` and `latencyMs`, never the text) — CHAMBA-028) ·
 `npx @chamba/mcp metrics [--since 30d] [--route <r>] [--phases]` — `--phases` adds
 per-phase median/p90/% (over wall clock, plus an `unaccounted` row) and a
 human-wait breakdown (per reason, `final_review` always shows as `n/d`); the
@@ -60,8 +61,10 @@ subagent run and the verification-suite run; in `trivial`/`small` only the suite
 run counts (there's no separate tester step)
 
 **Live task document:** `chamba_task` (`open` / `update` / `scope_change` / `evidence` /
-`verify` / `close` / `get` — the vault document that is a ticket's source of truth, plus
-real `verify` runs and a close gate that won't accept "done" without evidence)
+`verify` / `close` / `get` / `question` — the vault document that is a ticket's source of
+truth, plus real `verify` runs and a close gate that won't accept "done" without
+evidence; `question` records the clarification gate's questions and answers and checks
+an answer from Cowork through domi — CHAMBA-028)
 
 **Worktrees (parallel work):** `chamba_create_worktree` · `chamba_create_worktrees` ·
 `chamba_list_worktrees` · `chamba_worktree_status` · `chamba_conflict_preview` ·

@@ -143,8 +143,8 @@ the log directory and worktrees.
 | `chamba_create_worktrees` | `{ ticket, repos?, workItem? }` | Multi-repo worktrees for a ticket (config-driven); keeps branches |
 | `chamba_cleanup_worktrees` | `{ ticket, repos? }` | Removes a ticket's worktrees, **keeps every branch** |
 | `chamba_classify_task` | `{ task, repos?, planText?, acceptanceCriteria?, knownRepos? }` | Classifies a task into one of 4 routes (trivial, small, substantial, risky) using deterministic heuristics — no LLM. Signals: risk terms (auth, DB, payments, crypto, PII, prod, secrets), ticket completeness, repos involved, triviality. Returns `{ route, reasons (≤5, in Spanish), signals, confidence, overridable }`. Powers `/ticket` and `/orq` |
-| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Records task-progress metrics without storing ticket text or secrets. `start` begins tracking (opens the `context` phase); `event` logs a milestone (`planReview`, `verify`, `escalation`, `override`) a phase/human-wait boundary (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`), or a subagent launch (`delegation`, with closed-enum `agent` and `reason`); `end` closes and appends one line to `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Every successful response includes `elapsed` (time since `start`). Lock is in-process; chamba never sees tokens |
-| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get', workItem, … }` | Keeps a live task document in the vault (CHAMBA-022) and gates `close` behind real evidence. `open` creates it (idempotent, skipped for the `trivial` route); `update` edits progress/checklist/AC status (never the AC text); `scope_change` is the only way to add/reopen/discard a criterion; `evidence` copies QA output within a budget; `verify` runs the repo's configured commands via `ProcessPort.run` (never a shell string) and records exit codes + redacted output; `close` refuses to close without real evidence (or an explicit, user-approved `partial`); `get` returns the document + next step + close-gate status for `/ticket resume`. Every successful response includes `elapsed` when the ticket has metrics in flight |
+| `chamba_task_metrics` | `{ action: 'start'\|'event'\|'end', workItem, … }` | Records task-progress metrics without storing ticket text or secrets. `start` begins tracking (opens the `context` phase); `event` logs a milestone (`planReview`, `verify`, `escalation`, `override`) a phase/human-wait boundary (`phase_start`, `phase_end`, `human_wait_start`, `human_wait_end`), or a subagent launch (`delegation`, with closed-enum `agent` and `reason`), or an answered question (`question`, with `answeredBy` `cowork`\|`joys` and `latencyMs` — never the text); `end` closes and appends one line to `<wsRoot>/.chamba/metrics/tasks.jsonl` (gitignored). Every successful response includes `elapsed` (time since `start`). Lock is in-process; chamba never sees tokens |
+| `chamba_task` | `{ action: 'open'\|'update'\|'scope_change'\|'evidence'\|'verify'\|'close'\|'get'\|'question', workItem, … }` | Keeps a live task document in the vault (CHAMBA-022) and gates `close` behind real evidence. `open` creates it (idempotent, skipped for the `trivial` route); `update` edits progress/checklist/AC status (never the AC text); `scope_change` is the only way to add/reopen/discard a criterion; `evidence` copies QA output within a budget; `verify` runs the repo's configured commands via `ProcessPort.run` (never a shell string) and records exit codes + redacted output; `close` refuses to close without real evidence (or an explicit, user-approved `partial`); `get` returns the document + next step + close-gate status for `/ticket resume`; `question` (CHAMBA-028) records the gate's questions and their answers, and checks an answer from Cowork through domi (see **Questions through domi**). `open`/`get` return the `domi` state and `close` a notice for Cowork when it's on. Every successful response includes `elapsed` when the ticket has metrics in flight |
 | `chamba_create_worktree` / `chamba_create_worktrees` | `{ …, workItem? }` | Optional `workItem` (CHAMBA-024): attributes the tool's own git time to that task's `phases.setup.toolMs` in `chamba_task_metrics`. Best-effort — never changes the tool's result, never fails it. |
 
 ## How it works
@@ -236,6 +236,9 @@ desglose" — no breakdown):
   `independent_verifier` (risky only) or `cheaper_model`. `agent` is one of `planner`,
   `implementer`, `tester`, `reviewer`, `qa`, `diagnostician`. The prompts no longer emit
   `plan_review` as a phase; it stays in the enum so older lines keep parsing.
+- `questions: { count, byAnsweredBy, totalLatencyMs, maxLatencyMs }` (CHAMBA-028) —
+  only on lines where at least one gate question was answered: who answered (`cowork`
+  through domi or `joys` in the console) and how long it took. Never the text.
 
 ```bash
 npx @chamba/mcp metrics                         # table by route, split by source (ticket / orq) + total
@@ -355,6 +358,32 @@ images are excluded from sync in **both** directions — never pushed, never pul
 never tombstoned just because they're absent from your local snapshot — so a link to a
 screenshot in an AC's evidence **won't resolve for the rest of the team** until someone
 syncs with `syncEvidence: true`.
+
+**Questions through domi (CHAMBA-028).** If you use domi
+to connect Claude Code with a Cowork task, `/ticket` can send its clarification-gate
+questions to Cowork instead of only asking you in the console, and tell Cowork when a
+ticket closes. It's off until you turn it on, in either config layer:
+
+```json
+{ "version": 1, "domi": { "questions": true, "closeNotice": true, "questionTimeoutMin": 15, "adviseOnApprovals": false } }
+```
+
+It only kicks in when the session has domi's tools **and** `<wsRoot>/.domi/config.json`
+has a `cowork.trigger_id` (chamba checks that it exists, never reads it into a result).
+`chamba_task(action='question')` records each batch (`stage='ask'`, returning the
+message to send with `domi_send`; context paths must be inside the workspace, the only
+folder Cowork sees — a path in `/tmp` is rejected and nothing is sent) and each answer (`stage='answer'`): an answer from
+Cowork is applied only when it's `from: cowork`, replies to the question's own file
+and uses the `Q<n>: <answer>` format; anything else comes back as `extras` — shown to
+you, never executed. The first answer wins (yours in the console or Cowork's); a later
+one is noted as ignored. Cowork can't take the route down from `risky`, and approvals
+(`risky` confirmation, `needs-approval`, destructive steps), the QA login and the final
+review stay yours — with `adviseOnApprovals: true` Cowork may only give an opinion. With
+no answer after `questionTimeoutMin` minutes the normal console dialog comes back. Each
+answer is recorded in the task document (`## Preguntas`, who answered and when) and
+as a `question` metric (who answered + latency, never the text). With `closeNotice`,
+`close` returns a notice (paths only: task document, evidence, pending AC ids) for
+Cowork.
 
 **Known limitations** (documented, not solved here): the task-document lock is
 in-process only, and the vault reindex isn't serialized across tools in the same

@@ -19,6 +19,7 @@ export const TASK_BLOCK_NAMES = [
   'progress',
   'next_step',
   'scope_changes',
+  'questions',
   'evidence',
   'close',
 ] as const;

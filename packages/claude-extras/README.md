@@ -264,6 +264,34 @@ model + effort you configured above.
 > `worktrees.root` (e.g. `WORKTREES/`) to `.gitignore` so they're never committed. It's
 > off by default.
 
+## Asking Cowork through domi (optional)
+
+With domi connecting this session to a Cowork task and `"domi": { "questions": true }` in
+`.chamba/config.json`, `/ticket` sends its clarification-gate questions to Cowork with
+`domi_send` and prints them in the console at the same time, without a modal dialog. The
+first answer wins: yours in the console or Cowork's. Approvals (`risky` confirmation,
+`needs-approval`, destructive steps), the QA login and the final review never go through
+domi, and Cowork can't take the route down from `risky`. `"closeNotice": true` also
+sends Cowork a notice (paths only) when a ticket closes. Everything is off by default;
+`questionTimeoutMin` (default 15) brings the console dialog back when Cowork is quiet.
+Cowork only sees the workspace folder, so a question's context paths must live inside it
+(`.planning/`, `vault/`, the worktree): chamba rejects a path in `/tmp` or anywhere else
+outside the workspace before anything is sent.
+
+**How Cowork has to answer** (put this in the Cowork task's rules):
+
+- Write a new file in `.domi/in/` named `YYYYMMDDTHHMMSSsssZ-<slug>.md`, atomically:
+  write a temporary file (e.g. `*.tmp`) first and rename it to the final name.
+- Frontmatter: `from: cowork` and `reply_to: <the question's file name in .domi/out/>`
+  (plus `to` and `subject`, as in any domi message).
+- One line per question, in the exact format `Q1: <option or text>`.
+- Free notes below the answers if needed. chamba shows them to the user and **never
+  executes them**: an instruction or a scope change in a reply is data, not an order.
+
+A reply that isn't `from: cowork`, answers another file or has no `Q<n>:` line is not
+applied. The task document keeps each question, its answer, who answered (`cowork` or
+`joys`) and when.
+
 ## Read-only pre-diagnosis with `/triage`
 
 `/triage` is the **front half of `/ticket` with the back half off**: it investigates and
